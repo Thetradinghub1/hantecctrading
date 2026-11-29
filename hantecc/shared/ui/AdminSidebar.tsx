@@ -33,7 +33,7 @@ const navGroups = [
     items: [
       { label: "Users", href: "/admin/users", icon: Users },
       { label: "Experts", href: "/admin/experts", icon: Award },
-      { label: "Trades", href: "/admin/trades", icon: TrendingUp },
+      { label: "Investments", href: "/admin/investments", icon: TrendingUp },
       {
         label: "Investment plans",
         href: "/admin/investment-plans",
@@ -85,7 +85,7 @@ export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
             <Layers className="h-4 w-4" />
           </span>
           <span className="text-base font-bold tracking-tight text-slate-900">
-            Hantecc<span className="font-semibold text-blue-500">Trade</span>
+            Hantecc<span className="font-semibold text-blue-500">Trading</span>
           </span>
         </Link>
 

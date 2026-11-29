@@ -87,7 +87,7 @@ export default function LoginScreen() {
               <Layers className="h-5 w-5" />
             </span>
             <span className="text-lg font-bold tracking-tight text-slate-900">
-              Hantecc<span className="text-blue-500">Trade</span>
+              Hantecc<span className="text-blue-500">Trading</span>
             </span>
           </Link>
 
@@ -114,7 +114,7 @@ export default function LoginScreen() {
           </h1>
 
           <p className="mt-5 max-w-md text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
-            Log in to your HanteccTrade account to track allocations, review plan
+            Log in to your HanteccTrading account to track allocations, review plan
             terms, and monitor your ledger.
           </p>
 
@@ -326,7 +326,7 @@ export default function LoginScreen() {
       <footer className="relative z-10 shrink-0 border-t border-slate-200">
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-2 px-4 py-4 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-12">
           <span>
-            © {new Date().getFullYear()} Hantecc Trade. All rights reserved.
+            © {new Date().getFullYear()} HanteccTrading. All rights reserved.
           </span>
           <span>
             Target returns depend on plan terms and market conditions.

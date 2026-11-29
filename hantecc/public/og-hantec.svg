@@ -18,7 +18,7 @@
   <rect x="76" y="72" width="1048" height="486" rx="36" fill="url(#glass)" stroke="#fff" stroke-opacity=".22"/>
   <rect x="124" y="122" width="58" height="58" rx="16" fill="#0645F5" stroke="#fff" stroke-opacity=".3"/>
   <path d="m139 145 14-8 14 8-14 8-14-8Zm0 8 14 8 14-8m-28 8 14 8 14-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="198" y="162" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700">Hantecc<tspan fill="#8FB3FF" font-weight="600">Trade</tspan></text>
+  <text x="198" y="162" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700">Hantecc<tspan fill="#8FB3FF" font-weight="600">Trading</tspan></text>
   <text x="124" y="302" fill="#A5C7FF" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="700" letter-spacing="4">STRUCTURED INVESTING</text>
   <text x="124" y="370" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="50" font-weight="700">Build your portfolio</text>
   <text x="124" y="432" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="50" font-weight="700">with clarity.</text>

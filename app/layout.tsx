@@ -9,34 +9,34 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Hantecc Trade | Structured Investment & Portfolio Platform",
+  title: "HanteccTrading | Structured Investment & Portfolio Platform",
   description:
-    "Hantecc Trade delivers clear investment plan terms, defined maturity timelines, transparent transfer records, and real-time portfolio tracking.",
+    "HanteccTrading delivers clear investment plan terms, defined maturity timelines, transparent transfer records, and real-time portfolio tracking.",
   keywords: [
-    "Hantecc Trade",
+    "HanteccTrading",
     "investment plans",
     "portfolio management",
     "crypto and equities",
     "structured ROI",
     "trading platform",
   ],
-  authors: [{ name: "Hantecc Trade" }],
+  authors: [{ name: "HanteccTrading" }],
   openGraph: {
-    title: "Hantecc Trade | Build a Portfolio You Can Actually Understand",
+    title: "HanteccTrading | Build a Portfolio You Can Actually Understand",
     description:
       "Simple plan terms, clear timelines, and a transparent transaction flow designed to remove friction.",
-    siteName: "Hantecc Trade",
+    siteName: "HanteccTrading",
     type: "website",
     images: [
       {
         url: "/og-hantec.svg",
-        alt: "Hantecc Trade Market & Portfolio Overview",
+        alt: "HanteccTrading Market & Portfolio Overview",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Hantecc Trade | Build a Portfolio You Can Actually Understand",
+    title: "HanteccTrading | Build a Portfolio You Can Actually Understand",
     description:
       "Simple plan terms, clear timelines, and a transparent transaction flow designed to remove friction.",
     images: ["/og-hantec.svg"],

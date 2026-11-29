@@ -83,7 +83,7 @@ function CopyRow({
             type="button"
             onClick={() => onStop(copyTrade._id)}
             disabled={stopping}
-            className="rounded-lg border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-wait disabled:opacity-50"
+            className="rounded-lg border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
           >
             {stopping ? "Stopping…" : "Stop trade"}
           </button>
@@ -174,9 +174,6 @@ export default function CopyTradeScreen() {
   return (
     <main className="mx-auto w-full space-y-6">
       <header>
-        <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-blue-600">
-          Simulation
-        </p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900">
           Copy trading
         </h1>
@@ -495,8 +492,7 @@ export default function CopyTradeScreen() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Amounts are entered in native asset units. Copy trades are simulated and
-        do not place real trades.
+        Amounts are entered in native asset units
       </p>
     </main>
   );

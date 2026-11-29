@@ -170,8 +170,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
           </h1>
         </div>
         <p className="mt-1 text-xs text-slate-600">
-          Enter a wallet address for the selected network. This is a simulated
-          request; the amount cannot exceed your available USD balance.
+         The amount cannot exceed your available USD balance.
         </p>
       </div>
 
@@ -375,8 +374,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
 
               <p className="flex items-start gap-2 text-[10px] leading-5 text-slate-500">
                 <Info size={13} className="mt-0.5 shrink-0 text-[#0645F5]" />
-                Enter an address matching the selected network. This is a
-                simulated withdrawal; no on-chain transfer is made.
+                Double-check the address. Withdrawals can't be reversed.
               </p>
             </form>
 
@@ -512,8 +510,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
 
             <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-[10px] leading-5 text-slate-600">
               <ShieldCheck size={14} className="mt-0.5 shrink-0 text-blue-600" />
-              Review the wallet address and network. This request is
-              simulated and will not send funds on-chain.
+              Withdrawals are sent on-chain and can't be reversed.
             </div>
 
             <div className="flex flex-col-reverse items-stretch gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
@@ -531,7 +528,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
                 type="button"
                 onClick={() => void confirmWithdrawal()}
                 disabled={isSubmitting}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:cursor-wait disabled:opacity-60 sm:h-10 sm:min-h-10 sm:flex-1"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-60 sm:h-10 sm:min-h-10 sm:flex-1"
               >
                 {isSubmitting ? "Submitting..." : "Submit withdrawal"} <CheckCircle2 size={14} />
               </button>

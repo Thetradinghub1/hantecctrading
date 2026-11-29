@@ -91,7 +91,7 @@ export default function ExpertTraderCard({
           onClick={onFollow}
           disabled={isLoading}
           aria-busy={isLoading}
-          className={`inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-[11px] font-bold transition disabled:cursor-wait disabled:opacity-60 ${
+          className={`inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-[11px] font-bold transition disabled:opacity-60 ${
             isFollowing
               ? "border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
               : "bg-blue-600 text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"

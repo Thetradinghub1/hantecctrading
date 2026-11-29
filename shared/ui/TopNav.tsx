@@ -38,7 +38,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
     }
   }
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-[#FFFFFF]/95 px-3 backdrop-blur-xl sm:px-5 lg:px-7">
+    <header className="relative z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-[#FFFFFF]/95 px-3 backdrop-blur-xl sm:px-5 lg:px-7">
       {/* Left section */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         <button

@@ -206,7 +206,7 @@ export default function AdminResourceTable({
                           type="button"
                           disabled={actionsDisabled}
                           onClick={() => onAction?.(row)}
-                          className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:cursor-wait disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                          className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
                         >
                           {actionLabel(row)}
                         </button>
@@ -216,7 +216,7 @@ export default function AdminResourceTable({
                           type="button"
                           disabled={actionsDisabled}
                           onClick={() => onSecondaryAction?.(row)}
-                          className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-wait disabled:opacity-50"
+                          className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                         >
                           {secondaryActionLabel(row)}
                         </button>

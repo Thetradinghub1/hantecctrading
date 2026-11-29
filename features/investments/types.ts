@@ -19,3 +19,7 @@ export interface Investment {
   maturityDate: string;
   closedAt?: string;
 }
+
+export interface AdminInvestmentInput extends InvestmentInput {
+  userId: string;
+}

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import type { ApiListResponse } from "@/shared/types/api";
 import type { Investment } from "./types";
-import type { InvestmentInput } from "./types";
+import type { AdminInvestmentInput, InvestmentInput } from "./types";
 export function useInvestments(
   params: {
     page?: number;
@@ -64,6 +64,21 @@ export function useCloseInvestment() {
         .data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "investments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
+    },
+  });
+}
+
+// Admin creates an investment on behalf of a user. Requires the backend to
+// expose POST /api/v1/admin/investments with { userId, targetId, asset, amount }.
+export function useAdminCreateInvestment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: AdminInvestmentInput) =>
+      (await api.post<Investment>("/api/v1/admin/investments", input)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "investments"] });
+      qc.invalidateQueries({ queryKey: ["admin", "transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
     },
   });

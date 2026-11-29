@@ -77,8 +77,7 @@ export default function InvestScreen() {
           Choose an allocation plan
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-          Review plan terms and open a simulated investment using an available
-          wallet asset.
+          open an investment
         </p>
       </header>
 

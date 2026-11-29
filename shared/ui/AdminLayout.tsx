@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import AdminSidebar from "./AdminSidebar";
 import AdminTopNav from "./AdminTopNav";
+import DepositEventsListener from "./DepositEventsListener";
 
 interface AdminLayoutProps {
   children: ReactNode;
@@ -18,6 +19,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <div className="flex h-dvh min-w-0 overflow-hidden bg-slate-50 text-slate-900 antialiased">
+      <DepositEventsListener audience="admin" />
       {sidebarOpen && (
         <button
           type="button"

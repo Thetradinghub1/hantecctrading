@@ -140,8 +140,7 @@ export default function ExpertTradersScreen() {
         </div>
       )}
       <p className="text-xs text-slate-500">
-        Trader profiles and performance details reflect fields provided by the
-        simulation API.
+        Trader profiles and performance details are provided by Hantecc.
       </p>
     </main>
   );

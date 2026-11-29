@@ -173,7 +173,7 @@ const FAQS = [
   },
 ];
 
-export default function HanteccTrade() {
+export default function HanteccTrading() {
   const reduceMotion = useReducedMotion();
   const session = useMe();
   const logout = useLogout();
@@ -268,12 +268,12 @@ export default function HanteccTrade() {
       {/* Top Navigation */}
       <header className="fixed top-0 inset-x-0 z-50 bg-slate-100 backdrop-blur-xl backdrop-saturate-150 border-b border-white/15 shadow-[0_2px_8px_rgba(15,23,42,0.08)]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group" aria-label="HanteccTrade home">
+          <Link href="/" className="flex items-center gap-2.5 group" aria-label="HanteccTrading home">
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-[0_0_15px_rgba(249,115,22,0.25)] group-hover:bg-blue-500 transition-colors">
               <Layers className="w-4 h-4" />
             </span>
             <span className="text-lg font-bold tracking-tight text-slate-900">
-              Hantecc<span className="text-blue-500 font-semibold">Trade</span>
+              Hantecc<span className="text-blue-500 font-semibold">Trading</span>
             </span>
           </Link>
 
@@ -687,7 +687,7 @@ export default function HanteccTrade() {
           <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-blue-500 mb-2">
-                About Hantecc Trade
+                About HanteccTrading
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
                 A modern way to explore markets â€”{" "}
@@ -1249,7 +1249,7 @@ export default function HanteccTrade() {
                 <Layers className="w-4 h-4" />
               </span>
               <span className="text-lg font-bold text-slate-900">
-                Hantecc<span className="text-blue-500">Trade</span>
+                Hantecc<span className="text-blue-500">Trading</span>
               </span>
             </div>
             <p className="text-sm text-slate-600 max-w-sm leading-relaxed">
@@ -1323,7 +1323,7 @@ export default function HanteccTrade() {
         {/* Copyright row */}
         <div className="max-w-7xl mx-auto px-5 sm:px-8 py-7 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 tabular-nums">
           <span>
-            © {new Date().getFullYear()} Hantecc Trade. All rights reserved.
+            © {new Date().getFullYear()} HanteccTrading. All rights reserved.
           </span>
           <span>
             Target returns depend on plan terms and market conditions.

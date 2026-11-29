@@ -30,6 +30,7 @@ async function proxyRequest(request: Request, context: RouteContext) {
           : await request.arrayBuffer(),
       cache: "no-store",
       redirect: "manual",
+      signal: request.signal,
     });
 
     const responseHeaders = new Headers();
@@ -71,7 +72,7 @@ async function proxyRequest(request: Request, context: RouteContext) {
     });
   } catch {
     return Response.json(
-      { message: "Unable to reach the Trade Lab API. Try again shortly." },
+      { message: "Unable to reach the server. Try again shortly" },
       { status: 502 },
     );
   }

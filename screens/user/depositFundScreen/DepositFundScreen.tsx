@@ -223,7 +223,7 @@ export default function DepositFundScreen() {
                     assets.isPending ||
                     !assets.data?.length
                   }
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0645F5] text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:cursor-wait disabled:opacity-50"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0645F5] text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-50"
                 >
                   {createDeposit.isPending ? (
                     <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -364,7 +364,7 @@ export default function DepositFundScreen() {
                 type="button"
                 onClick={() => void confirmTransfer()}
                 disabled={submitDeposit.isPending || !deposit.label}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-4 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:cursor-wait disabled:opacity-50"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-4 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-50"
               >
                 {submitDeposit.isPending ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />

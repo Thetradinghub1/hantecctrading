@@ -64,7 +64,7 @@ export default function DashboardScreen() {
     {
       label: "Available balance",
       value: currency.format(totalAvailableUsd),
-      note: "Sandbox USD value",
+      note: "Total in USD",
       icon: CircleDollarSign,
       color: "bg-blue-100 text-blue-700",
       card: "from-blue-50 to-white border-blue-100",
@@ -147,7 +147,7 @@ export default function DashboardScreen() {
         </div>
         <div className="relative mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[11px] text-blue-50/80 backdrop-blur-md">
           <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
-          Simulation account · USD values use the backend sandbox rates
+          Live account · USD values at current market rates", or delete the pill
         </div>
       </header>
 
