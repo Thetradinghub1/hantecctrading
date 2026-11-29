@@ -105,20 +105,20 @@ const QUICK_STEPS = [
     title: "Register",
     description:
       "Create your account in minutes with streamlined verification.",
-    tag: "Step 01 â€¢ Fast setup",
+    tag: "Step 01 • Fast setup",
     icon: UserPlus,
   },
   {
     title: "Fund",
     description:
       "Deposit via supported crypto and institutional payment channels.",
-    tag: "Step 02 â€¢ Transparent ledger",
+    tag: "Step 02 • Transparent ledger",
     icon: Wallet,
   },
   {
     title: "Invest",
     description: "Choose structured plans across crypto, FX & equities.",
-    tag: "Step 03 â€¢ Clear timelines",
+    tag: "Step 03 • Clear timelines",
     icon: LineChart,
   },
 ];
@@ -451,7 +451,7 @@ export default function HanteccTrading() {
           >
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-600/15 backdrop-blur-md border border-blue-600/30 text-blue-500 text-xs font-semibold tracking-wider uppercase mb-6">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-              Regulated â€¢ Transparent â€¢ Institutional
+              Regulated • Transparent • Institutional
             </div>
 
             <h1 className="text-4xl sm:text-6xl lg:text-[4.25rem] font-bold tracking-tight text-slate-900 leading-[1.08] mb-5">
@@ -690,14 +690,14 @@ export default function HanteccTrading() {
                 About HanteccTrading
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-4">
-                A modern way to explore markets â€”{" "}
+                A modern way to explore markets —{" "}
                 <span className="text-blue-500 italic font-light">
                   without the clutter.
                 </span>
               </h2>
               <p className="text-slate-600 leading-relaxed mb-7">
                 Built for clarity. View live snapshots, review plans, submit
-                deposits, and keep a transparent record of all transactions â€” in
+                deposits, and keep a transparent record of all transactions — in
                 one clean flow.
               </p>
 
@@ -876,7 +876,7 @@ export default function HanteccTrading() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 mb-6">
-                        {plan.termDays}-day term â€¢ {plan.assetFocus}
+                        {plan.termDays}-day term • {plan.assetFocus}
                       </p>
 
                       <ul className="space-y-2.5 text-sm text-slate-700 mb-7">
@@ -908,13 +908,13 @@ export default function HanteccTrading() {
             </div>
 
             {/* Glassmorphism Plan Preview Bar */}
-            <div className="rounded-2xl bg-slate-100 border border-white/15 p-6 grid md:grid-cols-12 gap-6 items-center shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
+            <div className="rounded-2xl bg-slate-100 border border-white/15 p-5 sm:p-6 grid md:grid-cols-12 gap-5 md:gap-6 items-center shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
               <div className="md:col-span-5">
                 <label
                   htmlFor="allocation-amount"
                   className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2"
                 >
-                  Preview Allocation ({activePlan.tier} â€¢ Min $
+                  Preview Allocation ({activePlan.tier} • Min $
                   {activePlan.minDeposit.toLocaleString()})
                 </label>
                 <div className="relative">
@@ -935,29 +935,35 @@ export default function HanteccTrading() {
                 </div>
               </div>
 
-              <div className="md:col-span-7 grid grid-cols-3 gap-4 pt-2 md:pt-0 tabular-nums">
-                <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200">
+              {/* Results: stacked on mobile, three across from sm up, text centered */}
+              <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 tabular-nums">
+                {/* Principal */}
+                <div className="p-4 rounded-xl bg-slate-100 border border-slate-200 text-center">
                   <div className="text-xs text-slate-600">Principal</div>
-                  <div className="text-lg font-bold text-slate-900 mt-0.5">
+                  <div className="text-xl sm:text-lg font-bold text-slate-900 mt-1 break-words">
                     ${effectiveDeposit.toLocaleString()}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-blue-600/15 border border-blue-500/30">
+
+                {/* Target Return */}
+                <div className="p-4 rounded-xl bg-blue-600/15 border border-blue-500/30 text-center">
                   <div className="text-xs text-blue-500">
                     Target Return ({activePlan.roiPercent}%)
                   </div>
-                  <div className="text-lg font-bold text-blue-500 mt-0.5">
+                  <div className="text-xl sm:text-lg font-bold text-blue-500 mt-1 break-words">
                     +$
                     {projectedGain.toLocaleString(undefined, {
                       maximumFractionDigits: 0,
                     })}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-white/[0.12] border border-white/20 text-slate-900">
+
+                {/* Maturity */}
+                <div className="p-4 rounded-xl bg-white/[0.12] border border-white/20 text-slate-900 text-center">
                   <div className="text-xs text-slate-700">
                     At {activePlan.termDays}d Maturity
                   </div>
-                  <div className="text-lg font-bold mt-0.5">
+                  <div className="text-xl sm:text-lg font-bold mt-1 break-words">
                     $
                     {projectedTotal.toLocaleString(undefined, {
                       maximumFractionDigits: 0,
@@ -1333,4 +1339,3 @@ export default function HanteccTrading() {
     </div>
   );
 }
-

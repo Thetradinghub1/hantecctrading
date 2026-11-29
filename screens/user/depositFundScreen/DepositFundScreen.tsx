@@ -209,30 +209,30 @@ export default function DepositFundScreen() {
               )}
 
               <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-3 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={resetFlow}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-700 transition hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    createDeposit.isPending ||
-                    assets.isPending ||
-                    !assets.data?.length
-                  }
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0645F5] text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-50"
-                >
-                  {createDeposit.isPending ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ArrowRight size={14} />
-                  )}
-                  {createDeposit.isPending ? "Preparing address…" : "Continue"}
-                </button>
-              </div>
+  <button
+    type="button"
+    onClick={resetFlow}
+    className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:flex-1"
+  >
+    Cancel
+  </button>
+  <button
+    type="submit"
+    disabled={
+      createDeposit.isPending ||
+      assets.isPending ||
+      !assets.data?.length
+    }
+    className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0645F5] text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-50 sm:h-10 sm:flex-1"
+  >
+    {createDeposit.isPending ? (
+      <LoaderCircle className="h-4 w-4 animate-spin" />
+    ) : (
+      <ArrowRight size={14} />
+    )}
+    {createDeposit.isPending ? "Preparing address…" : "Continue"}
+  </button>
+</div>
 
               <p className="flex items-start gap-2 text-[10px] leading-5 text-slate-500">
                 <ShieldCheck size={13} className="mt-0.5 shrink-0 text-[#0645F5]" />
