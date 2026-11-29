@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useConfirmRegistration, useLogin, useMe } from "@/features/auth/hooks";
-import { homeForRole } from "@/features/auth/utils";
+import { destinationForUser } from "@/features/auth/utils";
 import type { ConfirmInput } from "@/features/auth/types";
 import {
   Eye,
@@ -38,7 +38,7 @@ export default function LoginScreen() {
         throw new Error(
           "Signed in, but the account profile could not be loaded.",
         );
-      router.replace(homeForRole(user.role));
+      router.replace(destinationForUser(user));
     } catch {
       /* Mutation error is rendered below. */
     }
@@ -57,7 +57,7 @@ export default function LoginScreen() {
     };
     try {
       const result = await confirm.mutateAsync(input);
-      if (result.user) router.replace(homeForRole(result.user.role));
+      if (result.user) router.replace(destinationForUser(result.user));
     } catch {
       // Challenge errors are rendered below.
     }

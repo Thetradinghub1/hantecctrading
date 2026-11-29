@@ -32,6 +32,7 @@ export function useStartCopyTrade() {
       qc.invalidateQueries({ queryKey: ["copy-trading"] });
       qc.invalidateQueries({ queryKey: ["wallets"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["expert-traders"] });
     },
   });
 }
@@ -40,7 +41,10 @@ export function useStopCopyTrade() {
   return useMutation({
     mutationFn: async (id: string) =>
       (await api.patch<CopyTrade>(`/api/v1/copy-trading/${id}/stop`)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["copy-trading"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["copy-trading"] });
+      qc.invalidateQueries({ queryKey: ["expert-traders"] });
+    },
   });
 }
 

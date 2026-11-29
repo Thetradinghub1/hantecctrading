@@ -789,7 +789,12 @@ After closing, a detail read returns `status: closed` and `closedAt`.
       "specialization": "Crypto",
       "active": true,
       "updatedBy": "00000000-0000-4000-8000-000000000002",
-      "mode": "simulation"
+      "mode": "simulation",
+      "tradeStyle": "Trend following",
+      "percentageChange": 18.5,
+      "winRate": 71,
+      "copiers": 3,
+      "risk": "low"
     }
   ],
   "pagination": {
@@ -845,7 +850,12 @@ Each record has a `traderId`. Fetch the profile separately when needed.
   "specialization": "Crypto",
   "active": true,
   "updatedBy": "00000000-0000-4000-8000-000000000002",
-  "mode": "simulation"
+  "mode": "simulation",
+  "tradeStyle": "Trend following",
+  "percentageChange": 18.5,
+  "winRate": 71,
+  "copiers": 3,
+  "risk": "low"
 }
 ```
 
@@ -890,7 +900,12 @@ Active profile.
     "specialization": "Crypto",
     "active": true,
     "updatedBy": "00000000-0000-4000-8000-000000000002",
-    "mode": "simulation"
+    "mode": "simulation",
+    "tradeStyle": "Trend following",
+    "percentageChange": 18.5,
+    "winRate": 71,
+    "copiers": 3,
+    "risk": "low"
   },
   "asset": "BTC",
   "amount": "0.00500000",
@@ -1675,6 +1690,11 @@ Includes inactive profiles.
   "active": true,
   "updatedBy": "00000000-0000-4000-8000-000000000002",
   "mode": "simulation",
+  "tradeStyle": "Trend following",
+  "percentageChange": 18.5,
+  "winRate": 71,
+  "copiers": 3,
+  "risk": "low",
   "updatedAt": "2026-01-06T12:00:00.000Z"
 }
 ```

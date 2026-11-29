@@ -1,14 +1,23 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWithdrawalEvents } from "@/lib/useWithdrawalEvents";
 import WithdrawalForm from "./WithdrawalForm";
-import { initialWithdrawalConfig } from "./withdrawalConfig";
+import {
+  initialWithdrawalConfig,
+  withdrawalNetworks,
+} from "./withdrawalConfig";
 import type { WithdrawalConfig, WithdrawalRequest } from "./withdrawalTypes";
-import { useCreateWithdrawal, useWithdrawals } from "@/features/withdrawals/hooks";
+import {
+  useCreateWithdrawal,
+  useWithdrawal,
+  useWithdrawals,
+} from "@/features/withdrawals/hooks";
+import type { Withdrawal } from "@/features/withdrawals/types";
 import { useWallets } from "@/features/wallets/hooks";
 import { useAuthStore } from "@/features/auth/store";
+import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 
 type Props = {
   config?: Partial<WithdrawalConfig>;
@@ -16,16 +25,146 @@ type Props = {
   onSubmit?: (request: WithdrawalRequest) => void;
 };
 
+const withdrawalDraftStorageKey = "hantecc:withdrawal-review";
+
+function isWithdrawalRequest(value: unknown): value is WithdrawalRequest {
+  if (typeof value !== "object" || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  const asset = draft.asset;
+  if (asset !== "BTC" && asset !== "ETH" && asset !== "USDT") return false;
+  return (
+    typeof draft.fullName === "string" &&
+    typeof draft.phone === "string" &&
+    typeof draft.network === "string" &&
+    withdrawalNetworks[asset].some((network) => network === draft.network) &&
+    typeof draft.amountUsd === "number" &&
+    Number.isFinite(draft.amountUsd) &&
+    draft.amountUsd > 0 &&
+    typeof draft.payoutAddress === "string"
+  );
+}
+
 export default function WithdrawalScreen({
   config,
   onCancel,
   onSubmit,
 }: Props) {
   const queryClient = useQueryClient();
+  const [withdrawalId, setWithdrawalId] = useState("");
+  const [urlReady, setUrlReady] = useState(false);
+  const [urlRevision, setUrlRevision] = useState(0);
+  const [flowStep, setFlowStep] = useState<
+    "details" | "review" | "confirmation"
+  >("details");
+  const [reviewDraft, setReviewDraft] = useState<WithdrawalRequest | null>(
+    null,
+  );
+  const [draftRestoreError, setDraftRestoreError] = useState("");
   const createWithdrawal = useCreateWithdrawal();
   const wallets = useWallets();
   const withdrawalHistory = useWithdrawals({ page: 1 });
+  const withdrawalQuery = useWithdrawal(withdrawalId);
   const user = useAuthStore((state) => state.user);
+  const isRestoringWithdrawal =
+    !urlReady ||
+    (Boolean(withdrawalId) &&
+      withdrawalQuery.isPending &&
+      !withdrawalQuery.data);
+
+  useEffect(() => {
+    function syncWithdrawalFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("withdrawalId") ?? "";
+      const step = params.get("step");
+      setWithdrawalId(id);
+      setDraftRestoreError("");
+      if (id) {
+        setReviewDraft(null);
+        setFlowStep("confirmation");
+      } else if (step === "review") {
+        try {
+          const stored = window.sessionStorage.getItem(
+            withdrawalDraftStorageKey,
+          );
+          if (!stored) throw new Error("No saved withdrawal review was found.");
+          const draft: unknown = JSON.parse(stored);
+          if (!isWithdrawalRequest(draft)) {
+            throw new Error("The saved withdrawal review is invalid.");
+          }
+          setReviewDraft(draft);
+          setFlowStep("review");
+        } catch (error) {
+          setReviewDraft(null);
+          setFlowStep("details");
+          setDraftRestoreError(
+            error instanceof Error
+              ? `Could not restore the withdrawal review: ${error.message}`
+              : "Could not restore the withdrawal review. Please enter your details again.",
+          );
+          const url = new URL(window.location.href);
+          url.searchParams.delete("step");
+          window.history.replaceState(null, "", url);
+        }
+      } else {
+        setReviewDraft(null);
+        setFlowStep("details");
+      }
+      setUrlReady(true);
+    }
+    function handlePopState() {
+      setUrlRevision((current) => current + 1);
+      syncWithdrawalFromUrl();
+    }
+    syncWithdrawalFromUrl();
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function updateWithdrawalUrl(
+    id: string | null,
+    step?: "review" | "confirmation",
+    replace = false,
+  ) {
+    const url = new URL(window.location.href);
+    if (id) {
+      url.searchParams.set("withdrawalId", id);
+    } else {
+      url.searchParams.delete("withdrawalId");
+    }
+    if (step) url.searchParams.set("step", step);
+    else url.searchParams.delete("step");
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+    setWithdrawalId(id ?? "");
+    setFlowStep(step ?? "details");
+    setUrlReady(true);
+  }
+
+  function persistReviewDraft(request: WithdrawalRequest) {
+    window.sessionStorage.setItem(
+      withdrawalDraftStorageKey,
+      JSON.stringify(request),
+    );
+    setReviewDraft(request);
+    setDraftRestoreError("");
+    updateWithdrawalUrl(null, "review");
+  }
+
+  function clearWithdrawalDraft() {
+    try {
+      window.sessionStorage.removeItem(withdrawalDraftStorageKey);
+    } catch {
+      setDraftRestoreError(
+        "The saved withdrawal details could not be cleared from this browser session.",
+      );
+    }
+    setReviewDraft(null);
+  }
+
+  function returnToWithdrawalDetails() {
+    clearWithdrawalDraft();
+    updateWithdrawalUrl(null, undefined, true);
+  }
 
   const refreshWithdrawalData = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
@@ -54,6 +193,16 @@ export default function WithdrawalScreen({
     onSubmit?.(request);
     return withdrawal;
   };
+  const persistWithdrawal = (withdrawal: Withdrawal) => {
+    clearWithdrawalDraft();
+    queryClient.setQueryData(["withdrawals", withdrawal._id], withdrawal);
+    updateWithdrawalUrl(withdrawal._id, "confirmation", true);
+  };
+  const clearWithdrawalUrl = () => {
+    clearWithdrawalDraft();
+    updateWithdrawalUrl(null, undefined, true);
+  };
+
   return (
     <main className="w-full">
       {wallets.error && (
@@ -64,19 +213,54 @@ export default function WithdrawalScreen({
           Unable to load your wallet balances: {wallets.error.message}
         </p>
       )}
-      <WithdrawalForm
-        isSubmitting={createWithdrawal.isPending}
-        config={{
-          ...initialWithdrawalConfig,
-          fullName: user?.fullName ?? "",
-          phone: user?.phoneNumber ?? "",
-          ...config,
-          availableBalanceUsd,
-          balancesUsd,
-        }}
-        onCancel={onCancel}
-        onSubmit={submit}
-      />
+      {withdrawalQuery.error && withdrawalId && (
+        <div
+          role="alert"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          <span>{withdrawalQuery.error.message}</span>
+          <button
+            type="button"
+            onClick={clearWithdrawalUrl}
+            className="font-semibold underline"
+          >
+            Start a new withdrawal
+          </button>
+        </div>
+      )}
+      {draftRestoreError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          {draftRestoreError}
+        </p>
+      )}
+      {isRestoringWithdrawal ? (
+        <LoadingIndicator label="Restoring your withdrawal request…" />
+      ) : (
+        <WithdrawalForm
+          key={withdrawalId || `new-${urlRevision}`}
+          isSubmitting={createWithdrawal.isPending}
+          initialWithdrawal={withdrawalQuery.data}
+          initialDraft={reviewDraft ?? undefined}
+          initialStep={flowStep === "review" ? "review" : "details"}
+          config={{
+            ...initialWithdrawalConfig,
+            fullName: user?.fullName ?? "",
+            phone: user?.phoneNumber ?? "",
+            ...config,
+            availableBalanceUsd,
+            balancesUsd,
+          }}
+          onCancel={onCancel}
+          onReset={clearWithdrawalUrl}
+          onReview={persistReviewDraft}
+          onBackFromReview={returnToWithdrawalDetails}
+          onSubmit={submit}
+          onSubmitted={persistWithdrawal}
+        />
+      )}
 
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

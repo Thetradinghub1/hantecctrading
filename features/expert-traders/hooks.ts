@@ -2,7 +2,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import type { ApiListResponse } from "@/shared/types/api";
-import type { ExpertFollowing, ExpertTrader } from "./types";
+import type {
+  ExpertFollowing,
+  ExpertTrader,
+  ExpertTraderRisk,
+} from "./types";
 
 export function useExpertTraders(page = 1) {
   return useQuery({
@@ -57,6 +61,10 @@ export interface AdminExpertTraderInput {
   description: string;
   specialization: string;
   active: boolean;
+  tradeStyle?: string;
+  percentageChange?: number;
+  winRate?: number;
+  risk?: ExpertTraderRisk;
 }
 
 export function useAdminExpertTraders(page = 1) {
@@ -80,6 +88,7 @@ export function useCreateExpertTrader() {
         .data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "expert-traders"] });
+      qc.invalidateQueries({ queryKey: ["expert-traders"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
     },
   });
@@ -98,8 +107,10 @@ export function useUpdateExpertTrader() {
           input,
         )
       ).data,
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["admin", "expert-traders"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "expert-traders"] });
+      qc.invalidateQueries({ queryKey: ["expert-traders"] });
+    },
   });
 }
 

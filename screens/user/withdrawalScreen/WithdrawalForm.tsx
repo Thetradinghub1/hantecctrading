@@ -21,7 +21,14 @@ import type {
 type Props = {
   config: WithdrawalConfig;
   isSubmitting?: boolean;
+  initialWithdrawal?: Withdrawal;
+  initialDraft?: WithdrawalRequest;
+  initialStep?: "details" | "review";
   onCancel?: () => void;
+  onReview?: (request: WithdrawalRequest) => void;
+  onBackFromReview?: () => void;
+  onReset?: () => void;
+  onSubmitted?: (withdrawal: Withdrawal) => void;
   onSubmit: (request: WithdrawalRequest) => Promise<Withdrawal>;
 };
 
@@ -51,19 +58,48 @@ const isValidAddress = (selectedAsset: WithdrawalAsset, address: string) => {
   return addressPatterns[selectedAsset].test(address);
 };
 
-export default function WithdrawalForm({ config, isSubmitting = false, onCancel, onSubmit }: Props) {
+export default function WithdrawalForm({
+  config,
+  isSubmitting = false,
+  initialWithdrawal,
+  initialDraft,
+  initialStep = "details",
+  onCancel,
+  onReview,
+  onBackFromReview,
+  onReset,
+  onSubmitted,
+  onSubmit,
+}: Props) {
   const [step, setStep] = useState<
     "details" | "review" | "submitted"
-  >("details");
-  const [fullName, setFullName] = useState(config.fullName);
-  const [phone, setPhone] = useState(config.phone);
-  const [asset, setAsset] = useState<WithdrawalAsset>("BTC");
-  const [network, setNetwork] = useState(withdrawalNetworks.BTC[0]);
-  const [amount, setAmount] = useState("");
-  const [payoutAddress, setPayoutAddress] = useState("");
+  >(initialWithdrawal ? "submitted" : initialStep);
+  const [fullName, setFullName] = useState(
+    initialWithdrawal?.fullName ?? initialDraft?.fullName ?? config.fullName,
+  );
+  const [phone, setPhone] = useState(
+    initialWithdrawal?.phoneNumber ?? initialDraft?.phone ?? config.phone,
+  );
+  const [asset, setAsset] = useState<WithdrawalAsset>(
+    initialWithdrawal?.asset ?? initialDraft?.asset ?? "BTC",
+  );
+  const [network, setNetwork] = useState(
+    initialWithdrawal?.network ??
+      initialDraft?.network ??
+      withdrawalNetworks.BTC[0],
+  );
+  const [amount, setAmount] = useState(
+    initialWithdrawal?.amountUSD ??
+      initialDraft?.amountUsd.toString() ??
+      "",
+  );
+  const [payoutAddress, setPayoutAddress] = useState(
+    initialWithdrawal?.destination ?? initialDraft?.payoutAddress ?? "",
+  );
   const [submittedWithdrawal, setSubmittedWithdrawal] =
-    useState<Withdrawal | null>(null);
+    useState<Withdrawal | null>(initialWithdrawal ?? null);
   const [error, setError] = useState("");
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
 
   const amountValue = Number(amount);
   const networks = withdrawalNetworks[asset];
@@ -86,12 +122,16 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
     return "";
   }, [amount, amountValue, availableBalanceUsd]);
 
+  const phoneError =
+    phone.trim().length <= 5
+      ? "Enter a phone number with at least 6 characters."
+      : "";
   const destinationIsValid = isValidAddress(asset, payoutAddress.trim());
   const validationMessage =
     fullName.trim().length <= 1
       ? "Enter your full name."
-      : phone.trim().length <= 5
-        ? "Enter a phone number with at least 6 characters."
+      : phoneError
+        ? phoneError
         : amount.trim() === ""
           ? "Enter a withdrawal amount."
           : amountError
@@ -124,11 +164,21 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
   const continueToReview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    setShowValidationErrors(true);
     if (validationMessage) {
       setError(validationMessage);
       return;
     }
-    setStep("review");
+    try {
+      onReview?.(request);
+      setStep("review");
+    } catch (reviewError) {
+      setError(
+        reviewError instanceof Error
+          ? reviewError.message
+          : "The withdrawal review could not be saved.",
+      );
+    }
   };
 
   const confirmWithdrawal = async () => {
@@ -137,6 +187,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
       const withdrawal = await onSubmit(request);
       setSubmittedWithdrawal(withdrawal);
       setStep("submitted");
+      onSubmitted?.(withdrawal);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -153,6 +204,8 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
     setPayoutAddress("");
     setSubmittedWithdrawal(null);
     setError("");
+    setShowValidationErrors(false);
+    onReset?.();
   };
 
   const activeStep =
@@ -251,8 +304,26 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
                     type="tel"
                     autoComplete="tel"
                     required
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 focus:border-[#0645F5]/60"
+                    aria-invalid={showValidationErrors && Boolean(phoneError)}
+                    aria-describedby={
+                      showValidationErrors && phoneError
+                        ? "withdrawal-phone-error"
+                        : undefined
+                    }
+                    className={`h-10 w-full rounded-xl border bg-[#F8FAFC] px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 ${
+                      showValidationErrors && phoneError
+                        ? "border-rose-500 focus:border-rose-500"
+                        : "border-slate-200 focus:border-[#0645F5]/60"
+                    }`}
                   />
+                  {showValidationErrors && phoneError && (
+                    <span
+                      id="withdrawal-phone-error"
+                      className="mt-1 block text-xs text-rose-600"
+                    >
+                      {phoneError}
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -518,6 +589,7 @@ export default function WithdrawalForm({ config, isSubmitting = false, onCancel,
                 type="button"
                 onClick={() => {
                   setError("");
+                  onBackFromReview?.();
                   setStep("details");
                 }}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold uppercase tracking-wider text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:min-h-10 sm:flex-1"

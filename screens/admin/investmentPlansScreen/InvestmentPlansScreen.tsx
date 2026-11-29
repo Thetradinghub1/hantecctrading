@@ -19,6 +19,7 @@ import {
 } from "@/features/investment-plans/hooks";
 import type { InvestmentPlan } from "@/features/investment-plans/types";
 import { cleanDisplayName } from "@/shared/utils/display";
+import ConfirmDeleteDialog from "@/shared/ui/ConfirmDeleteDialog";
 
 type PlanForm = {
   name: string;
@@ -65,6 +66,9 @@ const PLAN_ASSETS = [
   "UNI",
 ];
 
+// The API rejects plans with more than 10 assets.
+const MAX_PLAN_ASSETS = 10;
+
 function toForm(plan: InvestmentPlan): PlanForm {
   return {
     name: cleanDisplayName(plan.name),
@@ -99,6 +103,7 @@ export default function InvestmentPlansScreen() {
   const [assetMenuOpen, setAssetMenuOpen] = useState(false);
   const assetMenuRef = useRef<HTMLDivElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<InvestmentPlan | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   function openCreate() {
     create.reset();
@@ -162,6 +167,27 @@ export default function InvestmentPlansScreen() {
     }
   }
 
+  const allPlans = plans.data?.data ?? [];
+  const inactiveCount = allPlans.filter((plan) => !plan.active).length;
+  const visiblePlans = showInactive
+    ? allPlans
+    : allPlans.filter((plan) => plan.active);
+
+  function restorePlan(plan: InvestmentPlan) {
+    update.reset();
+    update.mutate({
+      id: plan._id,
+      name: plan.name,
+      description: plan.description,
+      durationDays: plan.durationDays,
+      minUsdCents: plan.minUsdCents,
+      maxUsdCents: plan.maxUsdCents,
+      market: plan.market,
+      assets: plan.assets,
+      active: true,
+    });
+  }
+
   const formError = create.error ?? update.error;
   const formPending = create.isPending || update.isPending;
   const selectedAssets = form.assets
@@ -185,7 +211,7 @@ export default function InvestmentPlansScreen() {
   function toggleAsset(asset: string) {
     const selected = new Set(selectedAssets);
     if (selected.has(asset)) selected.delete(asset);
-    else if (selected.size < 20) selected.add(asset);
+    else if (selected.size < MAX_PLAN_ASSETS) selected.add(asset);
     setForm({ ...form, assets: Array.from(selected).join(", ") });
     setAssetSelectionError("");
   }
@@ -218,6 +244,22 @@ export default function InvestmentPlansScreen() {
         <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
           {plans.error.message}
         </p>
+      )}
+      {!formOpen && update.error && (
+        <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
+          {update.error.message}
+        </p>
+      )}
+      {!plans.isPending && allPlans.length > 0 && (
+        <label className="flex w-fit items-center gap-2 text-xs font-medium text-slate-600">
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(event) => setShowInactive(event.target.checked)}
+            className="h-3.5 w-3.5 accent-blue-600"
+          />
+          Show inactive plans ({inactiveCount})
+        </label>
       )}
       {plans.isPending && (
         <div
@@ -266,8 +308,17 @@ export default function InvestmentPlansScreen() {
         </div>
       )}
 
+      {!plans.isPending &&
+        allPlans.length > 0 &&
+        visiblePlans.length === 0 && (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500">
+            No active plans on this page. Turn on “Show inactive plans” to
+            restore a deleted one.
+          </p>
+        )}
+
       <section className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-        {(plans.data?.data ?? []).map((plan) => (
+        {visiblePlans.map((plan) => (
           <article
             key={plan._id}
             className={`group overflow-hidden rounded-xl border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${plan.active ? "border-slate-200" : "border-slate-200 opacity-80"}`}
@@ -355,6 +406,16 @@ export default function InvestmentPlansScreen() {
                   >
                     <Pencil className="h-3.5 w-3.5" /> Edit
                   </button>
+                  {!plan.active && (
+                    <button
+                      type="button"
+                      disabled={update.isPending}
+                      onClick={() => restorePlan(plan)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
+                    >
+                      Restore
+                    </button>
+                  )}
                   {plan.active && (
                     <button
                       type="button"
@@ -456,7 +517,7 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, name: event.target.value })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700">
@@ -468,7 +529,7 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, market: event.target.value })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
@@ -480,7 +541,7 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, description: event.target.value })
                   }
-                  className="mt-1 min-h-16 w-full rounded-lg border border-slate-200 p-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 min-h-14 w-full rounded-lg border border-slate-200 p-2 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700">
@@ -494,19 +555,19 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, durationDays: event.target.value })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <div className="relative" ref={assetMenuRef}>
                 <label className="text-xs font-semibold text-slate-700">
-                  Supported assets (up to 20)
+                  Supported assets (up to {MAX_PLAN_ASSETS})
                 </label>
                 <button
                   type="button"
                   aria-haspopup="true"
                   aria-expanded={assetMenuOpen}
                   onClick={() => setAssetMenuOpen((open) => !open)}
-                  className="mt-1 flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left text-sm font-normal text-slate-700 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 flex h-8 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-normal text-slate-700 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
                   <span>
                     {selectedAssets.length
@@ -536,7 +597,7 @@ export default function InvestmentPlansScreen() {
                           checked={selectedAssets.includes(asset)}
                           disabled={
                             !selectedAssets.includes(asset) &&
-                            selectedAssets.length >= 20
+                            selectedAssets.length >= MAX_PLAN_ASSETS
                           }
                           onChange={() => toggleAsset(asset)}
                           className="h-3.5 w-3.5 accent-blue-600"
@@ -585,7 +646,7 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, minUsd: event.target.value })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700">
@@ -599,7 +660,7 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, maxUsd: event.target.value })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
@@ -655,68 +716,19 @@ export default function InvestmentPlansScreen() {
       )}
 
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !remove.isPending) {
-              setDeleteTarget(null);
-              remove.reset();
-            }
+        <ConfirmDeleteDialog
+          title={`Delete ${cleanDisplayName(deleteTarget.name)}?`}
+          message="This deactivates the plan so users cannot start new investments. The plan is hidden from this list, and you can restore it with “Show inactive plans”."
+          confirmLabel="Delete plan"
+          pendingLabel="Deleting…"
+          pending={remove.isPending}
+          error={remove.error?.message}
+          onConfirm={() => void confirmDelete()}
+          onClose={() => {
+            setDeleteTarget(null);
+            remove.reset();
           }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-plan-title"
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
-          >
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <Trash2 className="h-5 w-5" />
-            </div>
-            <h2
-              id="delete-plan-title"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Delete {cleanDisplayName(deleteTarget.name)}?
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              This deactivates the plan so users cannot start new investments.
-              The backend keeps deactivated plans in the admin list.
-            </p>
-            {remove.error && (
-              <p
-                role="alert"
-                className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-              >
-                {remove.error.message}
-              </p>
-            )}
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                disabled={remove.isPending}
-                onClick={() => {
-                  setDeleteTarget(null);
-                  remove.reset();
-                }}
-                className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-700 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={remove.isPending}
-                onClick={() => void confirmDelete()}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {remove.isPending && (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                )}
-                {remove.isPending ? "Deleting…" : "Delete plan"}
-              </button>
-            </div>
-          </section>
-        </div>
+        />
       )}
     </main>
   );

@@ -7,7 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useInvestmentPlans } from "@/features/investment-plans/hooks";
-import { useCreateInvestment, useInvestments } from "@/features/investments/hooks";
+import {  useCreateInvestment, useInvestments } from "@/features/investments/hooks";
 import type { InvestmentPlan } from "@/features/investment-plans/types";
 import type { Asset } from "@/features/wallets/types";
 import { useWallets } from "@/features/wallets/hooks";
@@ -18,6 +18,9 @@ const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 2,
+});
+const assetQuantity = new Intl.NumberFormat("en-US", {
+  maximumSignificantDigits: 8,
 });
 
 export default function InvestScreen() {
@@ -87,6 +90,15 @@ export default function InvestScreen() {
         amount,
       },
     }));
+  };
+
+  const assetOptionLabel = (asset: Asset) => {
+    if (wallets.isPending) return `${asset} · Loading balance`;
+    if (wallets.error) return `${asset} · Balance unavailable`;
+    const wallet = wallets.data?.find((item) => item.asset === asset);
+    return wallet
+      ? `${asset} · ${wallet.available} available`
+      : `${asset} · No wallet`;
   };
 
   return (
@@ -239,6 +251,27 @@ export default function InvestScreen() {
           );
           const enteredAmount = Number(input.amount);
           const availableAssetAmount = Number(selectedWallet?.available);
+          const availableUsd = Number(selectedWallet?.availableUsdDemo);
+          const usdPerAsset =
+            selectedWallet &&
+            Number.isFinite(availableAssetAmount) &&
+            availableAssetAmount > 0 &&
+            Number.isFinite(availableUsd) &&
+            availableUsd > 0
+              ? availableUsd / availableAssetAmount
+              : null;
+          const minimumUsd = plan.minUsdCents / 100;
+          const maximumUsd = plan.maxUsdCents / 100;
+          const assetRange =
+            usdPerAsset === null
+              ? null
+              : `${assetQuantity.format(minimumUsd / usdPerAsset)}–${assetQuantity.format(maximumUsd / usdPerAsset)}`;
+          const enteredUsdEstimate =
+            usdPerAsset !== null &&
+            Number.isFinite(enteredAmount) &&
+            enteredAmount > 0
+              ? enteredAmount * usdPerAsset
+              : null;
           const amountExceedsBalance =
             input.amount.trim() !== "" &&
             Boolean(selectedWallet) &&
@@ -300,10 +333,18 @@ export default function InvestScreen() {
                 </dd>
               </div>
               <div className="rounded-lg border border-slate-100 bg-white/75 p-2.5">
-                <dt className="text-[10px] text-slate-500">USD range</dt>
+                <dt className="text-[10px] text-slate-500">
+                  Plan range (USD)
+                </dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  ${(plan.minUsdCents / 100).toFixed(2)}–$
-                  {(plan.maxUsdCents / 100).toFixed(2)}
+                  <span>
+                    {currency.format(minimumUsd)}–{currency.format(maximumUsd)}
+                  </span>
+                  <span className="mt-1 block text-[9px] font-normal leading-4 text-slate-500">
+                    {assetRange
+                      ? `≈ ${assetRange} ${input.asset}`
+                      : "Asset estimate unavailable; USD range is the plan limit."}
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -319,19 +360,20 @@ export default function InvestScreen() {
               ))}
             </div>
 
-            <div className="relative mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t border-slate-200/80 pt-3">
+            <div className="relative mt-3 grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 border-t border-slate-200/80 pt-3">
               <label className="text-[10px] font-semibold text-slate-600">
                 Asset
                 <select
                   value={input.asset}
+                  aria-label={`Asset balance: ${input.asset}`}
                   onChange={(event) =>
                     updatePlanAsset(plan._id, event.target.value as Asset)
                   }
                   className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"
                 >
-                  <option value="BTC">BTC</option>
-                  <option value="ETH">ETH</option>
-                  <option value="USDT">USDT</option>
+                  <option value="BTC">{assetOptionLabel("BTC")}</option>
+                  <option value="ETH">{assetOptionLabel("ETH")}</option>
+                  <option value="USDT">{assetOptionLabel("USDT")}</option>
                 </select>
               </label>
               <label className="min-w-0 text-[10px] font-semibold text-slate-600">
@@ -353,6 +395,11 @@ export default function InvestScreen() {
                   }`}
                   placeholder="0.001"
                 />
+                <span className="mt-1 block text-[9px] font-normal text-slate-500">
+                  {enteredUsdEstimate === null
+                    ? "Approx. USD value unavailable."
+                    : `Approx. ${currency.format(enteredUsdEstimate)} USD`}
+                </span>
               </label>
             </div>
             <p

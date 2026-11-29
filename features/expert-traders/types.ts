@@ -1,3 +1,5 @@
+export type ExpertTraderRisk = "low" | "medium" | "high";
+
 export interface ExpertTrader {
   _id: string;
   createdAt: string;
@@ -5,8 +7,13 @@ export interface ExpertTrader {
   description: string;
   specialization: string;
   active: boolean;
-  updatedBy: string;
+  updatedBy?: string;
   mode: "simulation";
+  tradeStyle: string | null;
+  percentageChange: number | null;
+  winRate: number | null;
+  copiers: number;
+  risk: ExpertTraderRisk | null;
 }
 export interface ExpertFollowing {
   _id: string;

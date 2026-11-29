@@ -20,7 +20,7 @@ import { cleanDisplayName } from "@/shared/utils/display";
 const WALLET_ASSETS: Asset[] = ["BTC", "ETH", "USDT"];
 
 const fieldClass =
-  "mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 const userLabel = (user: AdminUser) => `${user.fullName} · ${user.email}`;
 
@@ -154,7 +154,7 @@ function Dropdown({
                   choose(option);
                 }}
                 onMouseEnter={() => setActive(index)}
-                className={`cursor-pointer px-3 py-2 text-sm ${
+                className={`cursor-pointer px-3 py-2 text-xs ${
                   index === active ? "bg-blue-50" : ""
                 } ${option.value === value ? "font-semibold text-blue-700" : "text-slate-800"}`}
               >
@@ -384,12 +384,9 @@ export default function CreateInvestmentModal({
 
   if (typeof document === "undefined") return null;
 
-  // Rendered in a portal and anchored to the top, so growing content (plan
-  // details, errors) no longer shifts the form and scrolling can't leak to
-  // the page behind.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/45 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !create.isPending) onClose();
       }}
@@ -398,20 +395,20 @@ export default function CreateInvestmentModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-investment-title"
-        className="mt-[6vh] mb-8 w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex items-start justify-between border-b border-slate-100 px-3 py-2.5">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
               Investments
             </p>
             <h2
               id="create-investment-title"
-              className="mt-1 text-xl font-bold text-slate-950"
+              className="mt-1 text-lg font-bold text-slate-950"
             >
               Create investment
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               Open an investment for a user. The amount is taken from that
               user’s wallet.
             </p>
@@ -427,7 +424,7 @@ export default function CreateInvestmentModal({
           </button>
         </div>
 
-        <form onSubmit={submit} className="grid gap-3 p-4">
+        <form onSubmit={submit} className="grid gap-2 p-3">
           <UserSearchSelect value={user} onChange={setUser} />
 
           <Dropdown

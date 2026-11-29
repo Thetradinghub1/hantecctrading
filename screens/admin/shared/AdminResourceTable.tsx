@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Pencil, Search } from "lucide-react";
+import { Pencil, Search, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AdminRow } from "../adminScreen/adminData";
 import type { Pagination } from "@/shared/types/api";
@@ -15,6 +15,8 @@ type Props = {
   columns: Column[];
   headerAction?: ReactNode;
   statuses?: string[];
+  /** Status the filter starts on, e.g. "Active" to hide deactivated rows. */
+  defaultStatus?: string;
   types?: string[];
   addLabel?: string;
   loading?: boolean;
@@ -22,6 +24,8 @@ type Props = {
   actionLabel?: (row: AdminRow) => string | null;
   onAction?: (row: AdminRow) => void;
   editAction?: (row: AdminRow) => void;
+  deleteAction?: (row: AdminRow) => void;
+  deleteActionLabel?: (row: AdminRow) => string | null;
   secondaryActionLabel?: (row: AdminRow) => string | null;
   onSecondaryAction?: (row: AdminRow) => void;
   actionsDisabled?: boolean;
@@ -37,12 +41,15 @@ export default function AdminResourceTable({
   columns,
   headerAction,
   statuses = [],
+  defaultStatus = "all",
   types = [],
   loading = false,
   error,
   actionLabel,
   onAction,
   editAction,
+  deleteAction,
+  deleteActionLabel,
   secondaryActionLabel,
   onSecondaryAction,
   actionsDisabled = false,
@@ -50,7 +57,7 @@ export default function AdminResourceTable({
   onPageChange,
 }: Props) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(defaultStatus);
   const [type, setType] = useState("all");
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -149,7 +156,7 @@ export default function AdminResourceTable({
                 </th>
               ))}
               <th className="px-4 py-3 font-semibold">Status</th>
-              {(actionLabel || secondaryActionLabel || editAction) && (
+              {(actionLabel || secondaryActionLabel || editAction || deleteAction) && (
                 <th className="w-40 whitespace-nowrap px-4 py-3 text-right font-semibold">
                   Actions
                 </th>
@@ -165,7 +172,7 @@ export default function AdminResourceTable({
                         length:
                           columns.length +
                           1 +
-                          (actionLabel || secondaryActionLabel || editAction ? 1 : 0),
+                          (actionLabel || secondaryActionLabel || editAction || deleteAction ? 1 : 0),
                       },
                       (_, cellIndex) => (
                         <td key={cellIndex} className="px-4 py-4">
@@ -200,9 +207,19 @@ export default function AdminResourceTable({
                     {row.status}
                   </span>
                 </td>
-                {(actionLabel || secondaryActionLabel || editAction) && (
+                {(actionLabel || secondaryActionLabel || editAction || deleteAction) && (
                   <td className="whitespace-nowrap px-4 py-3 text-right align-middle">
                     <div className="flex justify-end gap-1.5">
+                      {actionLabel?.(row) && (
+                        <button
+                          type="button"
+                          disabled={actionsDisabled}
+                          onClick={() => onAction?.(row)}
+                          className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                        >
+                          {actionLabel(row)}
+                        </button>
+                      )}
                       {editAction && (
                         <button
                           type="button"
@@ -215,16 +232,22 @@ export default function AdminResourceTable({
                           <Pencil size={14} aria-hidden="true" />
                         </button>
                       )}
-                      {actionLabel?.(row) && (
+                      {deleteAction &&
+                        (!deleteActionLabel || deleteActionLabel(row)) && (
                         <button
                           type="button"
                           disabled={actionsDisabled}
-                          onClick={() => onAction?.(row)}
-                          className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            deleteAction(row);
+                          }}
+                          aria-label={`${deleteActionLabel?.(row) ?? "Delete"} ${row.name ?? resource}`}
+                          title={deleteActionLabel?.(row) ?? "Delete"}
+                          className="rounded-md border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
                         >
-                          {actionLabel(row)}
+                          <Trash2 size={14} aria-hidden="true" />
                         </button>
-                      )}
+                        )}
                       {secondaryActionLabel?.(row) && (
                         <button
                           type="button"
@@ -243,7 +266,7 @@ export default function AdminResourceTable({
             {!loading && filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={columns.length + 1 + (actionLabel || secondaryActionLabel || editAction ? 1 : 0)}
+                  colSpan={columns.length + 1 + (actionLabel || secondaryActionLabel || editAction || deleteAction ? 1 : 0)}
                   className="px-4 py-12 text-center text-sm text-slate-500"
                 >
                   No {resource} found.

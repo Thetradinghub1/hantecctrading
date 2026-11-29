@@ -45,3 +45,16 @@ export function useChangeUserStatus() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
   });
 }
+
+export function useDeleteAdminUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (
+        await api.delete<ApiSuccess>(
+          `/api/v1/admin/users/${encodeURIComponent(id)}`,
+        )
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}

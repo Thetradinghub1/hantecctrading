@@ -52,3 +52,7 @@ export function authFlow(value: unknown): AuthFlowResponse {
 export function homeForRole(role: UserRole) {
   return role === "admin" ? "/admin/dashboard" : "/user/dashboard";
 }
+
+export function destinationForUser(user: Pick<AuthUser, "role" | "status">) {
+  return user.status === "suspended" ? "/suspended" : homeForRole(user.role);
+}

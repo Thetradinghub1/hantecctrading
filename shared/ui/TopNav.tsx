@@ -2,7 +2,7 @@
 
 import { ChevronDown, Menu, LogOut, UserRound, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogout } from "@/features/auth/hooks";
 import { useUserDashboard } from "@/features/dashboard/hooks";
@@ -20,6 +20,7 @@ interface TopNavProps {
 export default function TopNav({ onMenuClick }: TopNavProps) {
   const router = useRouter();
   const [showAssetBalances, setShowAssetBalances] = useState(false);
+  const assetBalancesRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((state) => state.user);
   const dashboard = useUserDashboard();
   const wallets = dashboard.data?.wallets ?? [];
@@ -28,6 +29,19 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
     0,
   );
   const logout = useLogout();
+
+  useEffect(() => {
+    if (!showAssetBalances) return;
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (!assetBalancesRef.current?.contains(event.target as Node)) {
+        setShowAssetBalances(false);
+      }
+    }
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () =>
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [showAssetBalances]);
+
   async function signOut() {
     try {
       await logout.mutateAsync();
@@ -49,7 +63,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
           <Menu size={19} />
         </button>
 
-        <div className="relative min-w-0">
+        <div ref={assetBalancesRef} className="relative min-w-0">
           <button
             type="button"
             aria-expanded={showAssetBalances}

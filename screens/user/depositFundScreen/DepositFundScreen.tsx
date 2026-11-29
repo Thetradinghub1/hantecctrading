@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -13,24 +14,61 @@ import {
 import {
   useDepositAssets,
   useCreateDeposit,
+  useDeposit,
   useSubmitDeposit,
 } from "@/features/deposits/hooks";
-import type { Deposit } from "@/features/deposits/types";
 import type { Asset } from "@/features/wallets/types";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 
 export default function DepositFundScreen() {
   const [asset, setAsset] = useState<Asset>("BTC");
   const [amountUSD, setAmountUSD] = useState("");
-  const [deposit, setDeposit] = useState<Deposit | null>(null);
+  const [depositId, setDepositId] = useState("");
+  const [urlReady, setUrlReady] = useState(false);
   const [flowError, setFlowError] = useState("");
-  const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState(false);
+  const queryClient = useQueryClient();
   const assets = useDepositAssets();
   const createDeposit = useCreateDeposit();
+  const depositQuery = useDeposit(depositId);
   const submitDeposit = useSubmitDeposit();
+  const deposit = depositQuery.data ?? null;
+  const submitted = Boolean(deposit && deposit.status !== "draft");
   const selectedAsset = assets.data?.find((item) => item.asset === asset);
-  const activeStep = submitted ? 3 : deposit ? 2 : 1;
+  const isRestoringDeposit =
+    !urlReady ||
+    (Boolean(depositId) && depositQuery.isPending && !depositQuery.data);
+  const activeStep = submitted ? 3 : deposit || depositId ? 2 : 1;
+
+  useEffect(() => {
+    function syncDepositFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      setDepositId(params.get("depositId") ?? "");
+      setUrlReady(true);
+    }
+    syncDepositFromUrl();
+    window.addEventListener("popstate", syncDepositFromUrl);
+    return () => window.removeEventListener("popstate", syncDepositFromUrl);
+  }, []);
+
+  function updateDepositUrl(
+    id: string | null,
+    step?: "transfer" | "confirmation",
+    replace = false,
+  ) {
+    const url = new URL(window.location.href);
+    if (id) {
+      url.searchParams.set("depositId", id);
+      if (step) url.searchParams.set("step", step);
+    } else {
+      url.searchParams.delete("depositId");
+      url.searchParams.delete("step");
+    }
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+    setDepositId(id ?? "");
+    setUrlReady(true);
+  }
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +83,8 @@ export default function DepositFundScreen() {
         );
         return;
       }
-      setDeposit(draft);
+      queryClient.setQueryData(["deposits", draft._id], draft);
+      updateDepositUrl(draft._id, "transfer");
       setCopied(false);
     } catch {
       // The form displays the API error.
@@ -56,17 +95,16 @@ export default function DepositFundScreen() {
     if (!deposit) return;
     try {
       const result = await submitDeposit.mutateAsync(deposit._id);
-      setDeposit(result);
-      setSubmitted(true);
+      queryClient.setQueryData(["deposits", result._id], result);
+      updateDepositUrl(result._id, "confirmation", true);
     } catch {
       // Keep the transfer instructions visible so submission can be retried.
     }
   }
 
   function resetFlow() {
-    setDeposit(null);
+    updateDepositUrl(null, undefined, true);
     setFlowError("");
-    setSubmitted(false);
     setCopied(false);
     setAmountUSD("");
     createDeposit.reset();
@@ -111,6 +149,21 @@ export default function DepositFundScreen() {
           {assets.error.message}
         </p>
       )}
+      {depositQuery.error && depositId && (
+        <div
+          role="alert"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          <span>{depositQuery.error.message}</span>
+          <button
+            type="button"
+            onClick={resetFlow}
+            className="font-semibold underline"
+          >
+            Start a new deposit
+          </button>
+        </div>
+      )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_50px_rgba(15,23,42,0.10)]">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
@@ -148,7 +201,11 @@ export default function DepositFundScreen() {
           </div>
         </div>
 
-        {!deposit && (
+        {isRestoringDeposit ? (
+          <div className="p-8">
+            <LoadingIndicator label="Restoring your deposit request…" />
+          </div>
+        ) : !deposit && (
           <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
             <form
               onSubmit={create}
