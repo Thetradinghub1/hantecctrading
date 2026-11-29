@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   CalendarDays,
   ChartNoAxesCombined,
-  Info,
   Sparkles,
 } from "lucide-react";
 import { useInvestmentPlans } from "@/features/investment-plans/hooks";
@@ -28,31 +27,31 @@ export default function InvestScreen() {
   const investments = useInvestments({ page: investmentPage });
   const createInvestment = useCreateInvestment();
   const wallets = useWallets();
-  const [asset, setAsset] = useState<Asset>("BTC");
-  const [amount, setAmount] = useState("");
+  const [planInputs, setPlanInputs] = useState<
+    Record<string, { asset: Asset; amount: string }>
+  >({});
   const [message, setMessage] = useState("");
-  const selectedWallet = wallets.data?.find((wallet) => wallet.asset === asset);
-  const enteredAmount = Number(amount);
-  const availableAssetAmount = Number(selectedWallet?.available);
-  const amountExceedsBalance =
-    amount.trim() !== "" &&
-    Boolean(selectedWallet) &&
-    Number.isFinite(enteredAmount) &&
-    Number.isFinite(availableAssetAmount) &&
-    enteredAmount > availableAssetAmount;
+  const failedAsset = createInvestment.variables?.asset;
+  const failedWallet = wallets.data?.find(
+    (wallet) => wallet.asset === failedAsset,
+  );
   const insufficientFunds =
     createInvestment.error?.message
       .toLowerCase()
       .includes("insufficient available funds") ?? false;
   const investmentError = insufficientFunds
-    ? selectedWallet
-      ? `Insufficient ${asset} funds. This investment uses only your ${asset} wallet, which has ${selectedWallet.available} ${asset} available (about ${currency.format(Number(selectedWallet.availableUsdDemo) || 0)}). Reduce the amount or choose another asset.`
-      : `Insufficient ${asset} funds. This investment uses only your selected ${asset} wallet balance. Check that balance or choose another asset.`
+    ? failedWallet && failedAsset
+      ? `Insufficient ${failedAsset} funds. This investment uses only your ${failedAsset} wallet, which has ${failedWallet.available} ${failedAsset} available (about ${currency.format(Number(failedWallet.availableUsdDemo) || 0)}). Reduce the amount or choose another asset.`
+      : "Insufficient funds in the selected asset wallet. Reduce the amount or choose another asset."
     : createInvestment.error
       ? cleanDisplayName(createInvestment.error.message)
       : "";
 
-  const invest = async (plan: InvestmentPlan) => {
+  const invest = async (
+    plan: InvestmentPlan,
+    asset: Asset,
+    amount: string,
+  ) => {
     setMessage("");
     try {
       const result = await createInvestment.mutateAsync({
@@ -61,10 +60,33 @@ export default function InvestScreen() {
         amount,
       });
       setMessage(`Investment opened in ${cleanDisplayName(result.targetName)}.`);
-      setAmount("");
+      setPlanInputs((current) => ({
+        ...current,
+        [plan._id]: { asset, amount: "" },
+      }));
     } catch {
       // Mutation error is shown below.
     }
+  };
+
+  const updatePlanAsset = (planId: string, asset: Asset) => {
+    setPlanInputs((current) => ({
+      ...current,
+      [planId]: {
+        asset,
+        amount: current[planId]?.amount ?? "",
+      },
+    }));
+  };
+
+  const updatePlanAmount = (planId: string, amount: string) => {
+    setPlanInputs((current) => ({
+      ...current,
+      [planId]: {
+        asset: current[planId]?.asset ?? "BTC",
+        amount,
+      },
+    }));
   };
 
   return (
@@ -176,61 +198,6 @@ export default function InvestScreen() {
         )}
       </section>
 
-      <section className="relative flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 pb-6">
-        <label className="text-xs font-medium text-slate-700">
-          Wallet asset
-          <select
-            value={asset}
-            onChange={(event) => setAsset(event.target.value as Asset)}
-            className="mt-1 block h-10 rounded-lg border border-slate-200 bg-white px-3"
-          >
-            <option>BTC</option>
-            <option>ETH</option>
-            <option>USDT</option>
-          </select>
-        </label>
-        <label className="min-w-48 flex-1 text-xs font-medium text-slate-700">
-          Amount in {asset}
-          <input
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            type="number"
-            min="0.00000001"
-            step="any"
-            aria-invalid={amountExceedsBalance}
-            className={`mt-1 block h-10 w-full rounded-lg border px-3 transition-shadow focus:outline-none focus:ring-2 ${
-              amountExceedsBalance
-                ? "animate-pulse border-rose-500 shadow-[0_0_14px_rgba(239,68,68,0.65)] focus:ring-rose-200 motion-reduce:animate-none"
-                : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
-            }`}
-            placeholder="0.001"
-          />
-        </label>
-        <p
-          role="status"
-          className={`absolute bottom-0 left-4 z-10 max-w-[90%] translate-y-1/2 break-words rounded bg-white px-3 py-0.5 text-left text-[11px] font-bold leading-5 ${
-            amountExceedsBalance
-              ? "text-rose-700 motion-safe:animate-pulse"
-              : "text-slate-700"
-          }`}
-        >
-          {wallets.isPending
-            ? `Loading ${asset} balance…`
-            : wallets.error
-              ? `Could not load your ${asset} balance.`
-              : selectedWallet
-                ? `Available: ${selectedWallet.available} ${asset} (about ${currency.format(Number(selectedWallet.availableUsdDemo) || 0)}).`
-                : `No ${asset} wallet balance found.`}
-        </p>
-      </section>
-      <p className="mx-auto flex max-w-3xl items-start justify-center gap-2 text-center text-[11px] text-slate-500">
-        <Info size={13} className="mt-0.5 shrink-0" />
-        <span>
-          Investments use only the selected asset’s wallet balance, not your
-          combined total balance. Enter the amount in {asset}; plan limits are
-          displayed in USD.
-        </span>
-      </p>
       {message && (
         <p
           role="status"
@@ -262,7 +229,27 @@ export default function InvestScreen() {
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         aria-label="Available investment plans"
       >
-        {(plans.data?.data ?? []).map((plan) => (
+        {(plans.data?.data ?? []).map((plan) => {
+          const input = planInputs[plan._id] ?? {
+            asset: "BTC" as Asset,
+            amount: "",
+          };
+          const selectedWallet = wallets.data?.find(
+            (wallet) => wallet.asset === input.asset,
+          );
+          const enteredAmount = Number(input.amount);
+          const availableAssetAmount = Number(selectedWallet?.available);
+          const amountExceedsBalance =
+            input.amount.trim() !== "" &&
+            Boolean(selectedWallet) &&
+            Number.isFinite(enteredAmount) &&
+            Number.isFinite(availableAssetAmount) &&
+            enteredAmount > availableAssetAmount;
+          const isSubmittingThisPlan =
+            createInvestment.isPending &&
+            createInvestment.variables?.targetId === plan._id;
+
+          return (
           <article
             key={plan._id}
             className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-white via-white to-blue-50/60 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-950/5"
@@ -332,11 +319,63 @@ export default function InvestScreen() {
               ))}
             </div>
 
-            <div className="relative mt-3 border-t border-slate-200/80 pt-3">
+            <div className="relative mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2 border-t border-slate-200/80 pt-3">
+              <label className="text-[10px] font-semibold text-slate-600">
+                Asset
+                <select
+                  value={input.asset}
+                  onChange={(event) =>
+                    updatePlanAsset(plan._id, event.target.value as Asset)
+                  }
+                  className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"
+                >
+                  <option value="BTC">BTC</option>
+                  <option value="ETH">ETH</option>
+                  <option value="USDT">USDT</option>
+                </select>
+              </label>
+              <label className="min-w-0 text-[10px] font-semibold text-slate-600">
+                Amount in {input.asset}
+                <input
+                  value={input.amount}
+                  onChange={(event) =>
+                    updatePlanAmount(plan._id, event.target.value)
+                  }
+                  type="number"
+                  min="0.00000001"
+                  step="any"
+                  inputMode="decimal"
+                  aria-invalid={amountExceedsBalance}
+                  className={`mt-1 block h-9 w-full rounded-lg border px-3 text-xs transition-shadow focus:outline-none focus:ring-2 ${
+                    amountExceedsBalance
+                      ? "animate-pulse border-rose-500 shadow-[0_0_14px_rgba(239,68,68,0.65)] focus:ring-rose-200 motion-reduce:animate-none"
+                      : "border-slate-200 focus:border-blue-400 focus:ring-blue-100"
+                  }`}
+                  placeholder="0.001"
+                />
+              </label>
+            </div>
+            <p
+              role="status"
+              className={`relative mt-2 text-left text-[10px] font-bold ${
+                amountExceedsBalance
+                  ? "text-rose-700 motion-safe:animate-pulse"
+                  : "text-slate-600"
+              }`}
+            >
+              {wallets.isPending
+                ? `Loading ${input.asset} balance…`
+                : wallets.error
+                  ? `Could not load your ${input.asset} balance.`
+                  : selectedWallet
+                    ? `Available: ${selectedWallet.available} ${input.asset} (about ${currency.format(Number(selectedWallet.availableUsdDemo) || 0)}).`
+                    : `No ${input.asset} wallet balance found.`}
+            </p>
+            <div className="relative mt-3">
               <button
                 type="button"
                 disabled={
-                  !amount ||
+                  !input.amount ||
                   enteredAmount <= 0 ||
                   !wallets.isSuccess ||
                   !selectedWallet ||
@@ -344,16 +383,17 @@ export default function InvestScreen() {
                   amountExceedsBalance ||
                   createInvestment.isPending
                 }
-                onClick={() => void invest(plan)}
+                onClick={() => void invest(plan, input.asset, input.amount)}
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {createInvestment.isPending
+                {isSubmittingThisPlan
                   ? "Opening…"
-                  : `Invest ${amount || ""} ${asset}`}
+                  : `Invest ${input.amount || ""} ${input.asset}`}
               </button>
             </div>
           </article>
-        ))}
+          );
+        })}
       </section>
       {plans.data?.pagination && (
         <footer className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">

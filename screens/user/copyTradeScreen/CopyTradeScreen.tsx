@@ -490,7 +490,6 @@ export default function CopyTradeScreen() {
           </section>
         </div>
       </div>
-
       <p className="text-xs text-slate-500">
         Amounts are entered in native asset units
       </p>
