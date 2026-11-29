@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Pencil, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AdminRow } from "../adminScreen/adminData";
 import type { Pagination } from "@/shared/types/api";
@@ -21,6 +21,7 @@ type Props = {
   error?: string;
   actionLabel?: (row: AdminRow) => string | null;
   onAction?: (row: AdminRow) => void;
+  editAction?: (row: AdminRow) => void;
   secondaryActionLabel?: (row: AdminRow) => string | null;
   onSecondaryAction?: (row: AdminRow) => void;
   actionsDisabled?: boolean;
@@ -41,6 +42,7 @@ export default function AdminResourceTable({
   error,
   actionLabel,
   onAction,
+  editAction,
   secondaryActionLabel,
   onSecondaryAction,
   actionsDisabled = false,
@@ -147,7 +149,7 @@ export default function AdminResourceTable({
                 </th>
               ))}
               <th className="px-4 py-3 font-semibold">Status</th>
-              {(actionLabel || secondaryActionLabel) && (
+              {(actionLabel || secondaryActionLabel || editAction) && (
                 <th className="w-40 whitespace-nowrap px-4 py-3 text-right font-semibold">
                   Actions
                 </th>
@@ -163,7 +165,7 @@ export default function AdminResourceTable({
                         length:
                           columns.length +
                           1 +
-                          (actionLabel || secondaryActionLabel ? 1 : 0),
+                          (actionLabel || secondaryActionLabel || editAction ? 1 : 0),
                       },
                       (_, cellIndex) => (
                         <td key={cellIndex} className="px-4 py-4">
@@ -198,9 +200,21 @@ export default function AdminResourceTable({
                     {row.status}
                   </span>
                 </td>
-                {(actionLabel || secondaryActionLabel) && (
+                {(actionLabel || secondaryActionLabel || editAction) && (
                   <td className="whitespace-nowrap px-4 py-3 text-right align-middle">
                     <div className="flex justify-end gap-1.5">
+                      {editAction && (
+                        <button
+                          type="button"
+                          disabled={actionsDisabled}
+                          onClick={() => editAction(row)}
+                          aria-label={`Edit ${row.name ?? resource}`}
+                          title="Edit"
+                          className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>
+                      )}
                       {actionLabel?.(row) && (
                         <button
                           type="button"
@@ -229,7 +243,7 @@ export default function AdminResourceTable({
             {!loading && filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={columns.length + 1 + (actionLabel || secondaryActionLabel ? 1 : 0)}
+                  colSpan={columns.length + 1 + (actionLabel || secondaryActionLabel || editAction ? 1 : 0)}
                   className="px-4 py-12 text-center text-sm text-slate-500"
                 >
                   No {resource} found.

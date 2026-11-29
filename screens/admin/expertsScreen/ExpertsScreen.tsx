@@ -1,10 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { LoaderCircle, Plus, X } from "lucide-react";
+import { AlertTriangle, LoaderCircle, Plus, X } from "lucide-react";
 import AdminResourceTable from "../shared/AdminResourceTable";
 import {
   useAdminExpertTraders,
   useCreateExpertTrader,
+  useDeleteExpertTrader,
   useUpdateExpertTrader,
 } from "@/features/expert-traders/hooks";
 import { displayStatus } from "../adminScreen/adminData";
@@ -16,24 +17,85 @@ export default function ExpertsScreen() {
   const experts = useAdminExpertTraders(page);
   const create = useCreateExpertTrader();
   const update = useUpdateExpertTrader();
+  const remove = useDeleteExpertTrader();
   const [formOpen, setFormOpen] = useState(false);
+  const [editingExpertId, setEditingExpertId] = useState<string | null>(null);
+  const [deletingExpert, setDeletingExpert] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [form, setForm] = useState({
     name: "",
     description: "",
     specialization: "",
     active: true,
   });
+  const records = experts.data?.data ?? [];
+  const formPending = create.isPending || update.isPending;
+  const formError = editingExpertId ? update.error : create.error;
+
+  function openAddForm() {
+    create.reset();
+    update.reset();
+    setEditingExpertId(null);
+    setForm({ name: "", description: "", specialization: "", active: true });
+    setFormOpen(true);
+  }
+
+  function openEditForm(row: AdminRow) {
+    const trader = records.find((item) => item._id === row.id);
+    if (!trader) return;
+    create.reset();
+    update.reset();
+    setEditingExpertId(trader._id);
+    setForm({
+      name: trader.name,
+      description: trader.description,
+      specialization: trader.specialization,
+      active: trader.active,
+    });
+    setFormOpen(true);
+  }
+
+  function closeForm() {
+    if (formPending) return;
+    setFormOpen(false);
+    setEditingExpertId(null);
+    setForm({ name: "", description: "", specialization: "", active: true });
+  }
+
   async function submitExpert(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await create.mutateAsync(form);
+      if (editingExpertId) {
+        await update.mutateAsync({ id: editingExpertId, ...form });
+      } else {
+        await create.mutateAsync(form);
+      }
       setFormOpen(false);
+      setEditingExpertId(null);
       setForm({ name: "", description: "", specialization: "", active: true });
     } catch {
       // Keep the modal open and show the API error.
     }
   }
-  const records = experts.data?.data ?? [];
+
+  async function confirmDelete() {
+    if (!deletingExpert) return;
+    try {
+      await remove.mutateAsync(deletingExpert.id);
+      setDeletingExpert(null);
+    } catch {
+      // Keep the dialog open and show the API error.
+    }
+  }
+
+  function closeDeleteDialog() {
+    if (remove.isPending) return;
+    setDeletingExpert(null);
+    remove.reset();
+  }
+
   const rows: AdminRow[] = records.map((trader) => ({
     id: trader._id,
     name: cleanDisplayName(trader.name),
@@ -50,10 +112,7 @@ export default function ExpertsScreen() {
       headerAction={
         <button
           type="button"
-          onClick={() => {
-            create.reset();
-            setFormOpen(true);
-          }}
+          onClick={openAddForm}
           className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white transition hover:bg-blue-700 sm:self-center"
         >
           <Plus className="h-3.5 w-3.5" /> Add expert
@@ -70,11 +129,12 @@ export default function ExpertsScreen() {
       ]}
       statuses={["Active", "Inactive"]}
       loading={experts.isPending}
-      error={experts.error?.message ?? update.error?.message}
-      actionsDisabled={update.isPending}
+      error={experts.error?.message ?? update.error?.message ?? remove.error?.message}
+      actionsDisabled={update.isPending || remove.isPending}
       actionLabel={(row) =>
         row.status === "Active" ? "Deactivate" : "Activate"
       }
+      editAction={openEditForm}
       onAction={(row) => {
         const trader = records.find((item) => item._id === row.id);
         if (trader)
@@ -86,6 +146,11 @@ export default function ExpertsScreen() {
             active: !trader.active,
           });
       }}
+      secondaryActionLabel={() => "Delete"}
+      onSecondaryAction={(row) => {
+        remove.reset();
+        setDeletingExpert({ id: row.id, name: row.name });
+      }}
       pagination={experts.data?.pagination}
       onPageChange={setPage}
     />
@@ -93,9 +158,7 @@ export default function ExpertsScreen() {
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !create.isPending) {
-              setFormOpen(false);
-            }
+            if (event.target === event.currentTarget) closeForm();
           }}
         >
           <section
@@ -113,14 +176,14 @@ export default function ExpertsScreen() {
                   id="expert-form-title"
                   className="mt-1 text-lg font-bold text-slate-950"
                 >
-                  Add expert trader
+                  {editingExpertId ? "Update expert trader" : "Add expert trader"}
                 </h2>
               </div>
               <button
                 type="button"
                 aria-label="Close expert form"
-                disabled={create.isPending}
-                onClick={() => setFormOpen(false)}
+                disabled={formPending}
+                onClick={closeForm}
                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
@@ -173,36 +236,113 @@ export default function ExpertsScreen() {
                   }
                   className="h-4 w-4 accent-blue-600"
                 />
-                Active immediately
+                {editingExpertId ? "Active" : "Active immediately"}
               </label>
-              {create.error && (
+              {formError && (
                 <p
                   role="alert"
                   className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
                 >
-                  {create.error.message}
+                  {formError.message}
                 </p>
               )}
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                 <button
                   type="button"
-                  disabled={create.isPending}
-                  onClick={() => setFormOpen(false)}
+                  disabled={formPending}
+                  onClick={closeForm}
                   className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
-                  disabled={create.isPending}
+                  disabled={formPending}
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
                 >
-                  {create.isPending && (
+                  {formPending && (
                     <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                   )}
-                  {create.isPending ? "Adding…" : "Add expert"}
+                  {editingExpertId
+                    ? update.isPending
+                      ? "Updating…"
+                      : "Save changes"
+                    : create.isPending
+                      ? "Adding…"
+                      : "Add expert"}
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {deletingExpert && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDeleteDialog();
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-expert-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-start gap-3 p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                <AlertTriangle size={19} />
+              </span>
+              <div>
+                <h2
+                  id="delete-expert-title"
+                  className="text-base font-semibold text-slate-900"
+                >
+                  Delete expert profile?
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Delete {deletingExpert.name}? The API deactivates the profile
+                  rather than permanently removing it.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close delete confirmation"
+                disabled={remove.isPending}
+                onClick={closeDeleteDialog}
+                className="ml-auto rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            {remove.error && (
+              <p
+                role="alert"
+                className="mx-5 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+              >
+                {remove.error.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 border-t border-slate-100 p-4">
+              <button
+                type="button"
+                disabled={remove.isPending}
+                onClick={closeDeleteDialog}
+                className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={remove.isPending}
+                onClick={() => void confirmDelete()}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {remove.isPending && (
+                  <LoaderCircle size={14} className="animate-spin" />
+                )}
+                {remove.isPending ? "Deleting…" : "Delete profile"}
+              </button>
+            </div>
           </section>
         </div>
       )}

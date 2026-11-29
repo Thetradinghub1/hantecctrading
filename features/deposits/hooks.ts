@@ -10,6 +10,7 @@ import type {
   DepositListParams,
   UpdateDepositAddressInput,
 } from "./types";
+import { ExpertTrader } from "../expert-traders/types";
 export function useDepositAssets() {
   return useQuery({
     queryKey: ["deposits", "assets"],

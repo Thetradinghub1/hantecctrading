@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import type { ApiListResponse } from "@/shared/types/api";
 import type { ExpertFollowing, ExpertTrader } from "./types";
+
 export function useExpertTraders(page = 1) {
   return useQuery({
     queryKey: ["expert-traders", page],
@@ -107,7 +108,9 @@ export function useDeleteExpertTrader() {
   return useMutation({
     mutationFn: async (id: string) =>
       (await api.delete(`/api/v1/admin/expert-traders/${id}`)).data,
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["admin", "expert-traders"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "expert-traders"] });
+      qc.invalidateQueries({ queryKey: ["expert-traders"] });
+    },
   });
 }

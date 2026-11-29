@@ -1,27 +1,41 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, UserRoundSearch, Users } from "lucide-react";
+import { Search, Trash2, UserRoundSearch, Users } from "lucide-react";
 import {
   useExpertTraders,
   useFollowingExperts,
   useFollowExpert,
   useUnfollowExpert,
+  useDeleteExpertTrader,
 } from "@/features/expert-traders/hooks";
 import type { ExpertTrader } from "@/features/expert-traders/types";
 import ExpertTraderCard from "./ExpertTraderCard";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 
-export default function ExpertTradersScreen() {
+interface ExpertTradersScreenProps {
+  /**
+   * Shows a delete button under each trader. Only pass true on admin pages;
+   * the backend must still enforce the admin check on DELETE.
+   */
+  isAdmin?: boolean;
+}
+
+export default function ExpertTradersScreen({
+  isAdmin = false,
+}: ExpertTradersScreenProps) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const traders = useExpertTraders(page);
   const following = useFollowingExperts(page);
   const follow = useFollowExpert();
   const unfollow = useUnfollowExpert();
+  const remove = useDeleteExpertTrader();
+
   const followedIds = new Set(
     (following.data?.data ?? []).map((item) => item.traderId),
   );
+
   const filtered: ExpertTrader[] = useMemo(
     () =>
       (traders.data?.data ?? []).filter((trader) =>
@@ -31,6 +45,20 @@ export default function ExpertTradersScreen() {
       ),
     [traders.data, query],
   );
+
+  function handleDelete(trader: ExpertTrader) {
+    if (!window.confirm(`Delete ${trader.name}? This can't be undone.`)) return;
+    remove.mutate(trader._id, {
+      onSuccess: () => {
+        // If that was the last trader on this page, step back one page.
+        if ((traders.data?.data.length ?? 0) <= 1 && page > 1) {
+          setPage((current) => current - 1);
+        }
+      },
+    });
+  }
+
+  const actionError = follow.error ?? unfollow.error ?? remove.error;
 
   return (
     <main className="mx-auto w-full space-y-6">
@@ -42,9 +70,12 @@ export default function ExpertTradersScreen() {
           Expert Traders
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Browse active trader profiles and follow the ones you want to track.
+          {isAdmin
+            ? "Review active trader profiles and remove the ones you no longer want listed."
+            : "Browse active trader profiles and follow the ones you want to track."}
         </p>
       </header>
+
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <p className="flex items-center gap-2 text-sm text-slate-700">
           <Users size={16} />
@@ -64,9 +95,11 @@ export default function ExpertTradersScreen() {
           />
         </label>
       </section>
+
       {traders.isPending && (
         <LoadingIndicator label="Loading trader profiles…" />
       )}
+
       {(traders.error || following.error) && (
         <p
           role="alert"
@@ -75,14 +108,16 @@ export default function ExpertTradersScreen() {
           {(traders.error ?? following.error)?.message}
         </p>
       )}
-      {(follow.error || unfollow.error) && (
+
+      {actionError && (
         <p
           role="alert"
           className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
         >
-          {(follow.error ?? unfollow.error)?.message}
+          {actionError.message}
         </p>
       )}
+
       <section
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         aria-label="Expert traders"
@@ -92,21 +127,37 @@ export default function ExpertTradersScreen() {
           const isLoading =
             (follow.isPending && follow.variables === trader._id) ||
             (unfollow.isPending && unfollow.variables === trader._id);
+          const isDeleting =
+            remove.isPending && remove.variables === trader._id;
+
           return (
-            <ExpertTraderCard
-              key={trader._id}
-              trader={trader}
-              isFollowing={isFollowing}
-              isLoading={isLoading}
-              onFollow={() =>
-                isFollowing
-                  ? unfollow.mutate(trader._id)
-                  : follow.mutate(trader._id)
-              }
-            />
+            <div key={trader._id} className="flex min-w-0 flex-col gap-2">
+              <ExpertTraderCard
+                trader={trader}
+                isFollowing={isFollowing}
+                isLoading={isLoading || isDeleting}
+                onFollow={() =>
+                  isFollowing
+                    ? unfollow.mutate(trader._id)
+                    : follow.mutate(trader._id)
+                }
+              />
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(trader)}
+                  disabled={isDeleting}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <Trash2 size={14} />
+                  {isDeleting ? "Deleting…" : `Delete ${trader.name}`}
+                </button>
+              )}
+            </div>
           );
         })}
       </section>
+
       {traders.data?.pagination && (
         <footer className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3">
           <p className="text-xs text-slate-500">
@@ -131,6 +182,7 @@ export default function ExpertTradersScreen() {
           </div>
         </footer>
       )}
+
       {!traders.isPending && filtered.length === 0 && (
         <div className="rounded-xl border border-dashed border-slate-200 bg-white px-5 py-14 text-center">
           <UserRoundSearch size={24} className="mx-auto text-slate-400" />
@@ -139,9 +191,10 @@ export default function ExpertTradersScreen() {
           </p>
         </div>
       )}
+
       <p className="text-xs text-slate-500">
         Trader profiles and performance details are provided by Hantecc.
       </p>
     </main>
   );
-}
+} 
