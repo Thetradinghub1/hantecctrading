@@ -383,9 +383,14 @@ export default function DepositFundScreen() {
                 <ArrowLeft size={13} /> Change amount or asset
               </button>
               <div>
-                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                  Deposit address
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                    Deposit address
+                  </p>
+                  <span className="rounded-full bg-[#0645F5]/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#0645F5]">
+                    {deposit.asset}
+                  </span>
+                </div>
                 {deposit.label ? (
                   <div className="mt-2 flex items-center gap-2 rounded-xl border border-[#0645F5]/20 bg-[#F8FAFC] p-2">
                     <p className="min-w-0 flex-1 break-all px-2 py-1 font-mono text-sm font-semibold text-slate-900">
