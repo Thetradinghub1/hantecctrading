@@ -17,7 +17,8 @@ export default function WithdrawalsScreen() {
   const rows: AdminRow[] = (withdrawals.data?.data ?? []).map((request) => ({
     id: request._id,
     name: request.fullName,
-    amount: Number(request.amount),
+    amount:
+      request.amountUSD === undefined ? undefined : Number(request.amountUSD),
     asset: request.asset,
     network: request.network,
     date: new Date(request.createdAt).toLocaleDateString(),
@@ -36,7 +37,7 @@ export default function WithdrawalsScreen() {
         { key: "name", label: "Account name" },
         { key: "asset", label: "Asset" },
         { key: "network", label: "Network" },
-        { key: "amount", label: "Native amount" },
+        { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Created" },
       ]}
       statuses={["Pending", "Approved", "Completed", "Rejected"]}

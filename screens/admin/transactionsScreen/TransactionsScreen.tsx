@@ -11,7 +11,7 @@ export default function TransactionsScreen() {
   const rows: AdminRow[] = (transactions.data?.data ?? []).map((item) => ({
     id: item._id,
     name: item.userId,
-    amount: Number(item.amount),
+    amount: Number(item.amountUSD),
     asset: item.asset,
     type: item.kind,
     detail: item.reference,
@@ -29,7 +29,7 @@ export default function TransactionsScreen() {
         { key: "name", label: "User ID" },
         { key: "type", label: "Kind" },
         { key: "asset", label: "Asset" },
-        { key: "amount", label: "Native amount" },
+        { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Date" },
         { key: "detail", label: "Reference" },
       ]}

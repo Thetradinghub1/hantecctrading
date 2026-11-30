@@ -11,7 +11,6 @@ export type WithdrawalRequest = {
 
 export type WithdrawalConfig = {
   availableBalanceUsd: number;
-  balancesUsd?: Partial<Record<WithdrawalAsset, number>>;
   fullName: string;
   phone: string;
 };

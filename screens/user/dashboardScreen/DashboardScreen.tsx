@@ -3,41 +3,146 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowDownToLine,
   ArrowDownLeft,
+  ArrowDownRight,
+  ArrowDownToLine,
   ArrowRight,
   ArrowUpFromLine,
+  ArrowUpRight,
   BriefcaseBusiness,
   ChartNoAxesCombined,
-  CircleDollarSign,
   Clock3,
-  Wallet,
+  Minus,
 } from "lucide-react";
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
 import { useUserDashboard } from "@/features/dashboard/hooks";
+import { useWallets } from "@/features/wallets/hooks";
 import { useAuthStore } from "@/features/auth/store";
+import { useMarketTickers } from "@/features/market/hooks";
+import type { MarketTicker } from "@/features/market/types";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
+import TradingDeskSection from "./TradingDeskSection";
 
-const CHART_COLORS = ["#2563EB", "#8B5CF6", "#06B6D4", "#F59E0B", "#10B981"];
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+
+function toNumber(value?: string | number | null) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && !value.trim()) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function formatUsd(value?: string | number | null, fallback = "Unavailable") {
+  const n = toNumber(value);
+  return n === null ? fallback : currency.format(n);
+}
+
+const STATUS_STYLES: Record<string, string> = {
+  approved: "bg-emerald-50 text-emerald-700",
+  completed: "bg-emerald-50 text-emerald-700",
+  open: "bg-emerald-50 text-emerald-700",
+  active: "bg-emerald-50 text-emerald-700",
+  pending: "bg-amber-50 text-amber-700",
+  processing: "bg-amber-50 text-amber-700",
+  rejected: "bg-rose-50 text-rose-700",
+  failed: "bg-rose-50 text-rose-700",
+  cancelled: "bg-slate-100 text-slate-600",
+  closed: "bg-slate-100 text-slate-600",
+};
+
+function MarketStrip() {
+  const { data, isPending, error } = useMarketTickers();
+
+  return (
+    <section aria-label="Market snapshot">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-900">Market snapshot</h2>
+        <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          Updates every 30 seconds
+        </span>
+      </div>
+
+      {isPending ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-[84px] animate-pulse rounded-xl border border-slate-200 bg-slate-100"
+            />
+          ))}
+        </div>
+      ) : error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+        >
+          Market rates could not be loaded. They will retry automatically.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {(data as MarketTicker[]).map((ticker) => (
+            <TickerCard key={ticker.id} ticker={ticker} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TickerCard({ ticker }: { ticker: MarketTicker }) {
+  const change = toNumber(ticker.variance24h);
+  const Icon =
+    change === null || change === 0
+      ? Minus
+      : change > 0
+        ? ArrowUpRight
+        : ArrowDownRight;
+  const tone =
+    change === null || change === 0
+      ? "text-slate-500"
+      : change > 0
+        ? "text-emerald-600"
+        : "text-rose-600";
+
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="font-mono text-xs font-bold text-slate-900">
+          {ticker.symbol}
+        </p>
+        <p className="truncate text-[11px] text-slate-500">{ticker.name}</p>
+      </div>
+      <p className="mt-2 text-lg font-bold tabular-nums text-slate-950">
+        {formatUsd(ticker.rate, "—")}
+      </p>
+      <p
+        className={`mt-0.5 flex items-center gap-1 text-xs font-semibold tabular-nums ${tone}`}
+      >
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {change === null
+          ? "—"
+          : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`}
+        <span className="sr-only"> over 24 hours</span>
+      </p>
+    </article>
+  );
+}
 
 export default function DashboardScreen() {
   const shouldReduceMotion = useReducedMotion();
   const dashboard = useUserDashboard();
+  const wallets = useWallets();
   const user = useAuthStore((state) => state.user);
+
   if (dashboard.isPending)
     return <LoadingIndicator label="Loading your dashboard…" className="p-4" />;
+
   if (dashboard.error)
     return (
       <p
@@ -47,112 +152,94 @@ export default function DashboardScreen() {
         {dashboard.error.message}
       </p>
     );
+
   const data = dashboard.data;
   if (!data) return null;
 
-  const totalAvailableUsd = data.wallets.reduce(
-    (total, wallet) => total + (Number(wallet.availableUsdDemo) || 0),
-    0,
-  );
-  const chartData = data.wallets
-    .map((wallet) => ({
-      asset: wallet.asset,
-      value: Number(wallet.availableUsdDemo) || 0,
-    }))
-    .filter((wallet) => wallet.value > 0);
+  const balance = toNumber(wallets.data?.balance);
+  const balanceLabel = wallets.isPending
+    ? "Loading…"
+    : balance === null
+      ? "Balance unavailable"
+      : currency.format(balance);
+
+  const firstName = user?.fullName?.trim().split(" ")[0];
+
   const stats = [
     {
-      label: "Available balance",
-      value: currency.format(totalAvailableUsd),
-      note: "Total in USD",
-      icon: CircleDollarSign,
-      color: "bg-blue-100 text-blue-700",
-      card: "from-blue-50 to-white border-blue-100",
-    },
-    {
       label: "Active investments",
-      value: data.activeInvestments,
+      value: String(data.activeInvestments),
       note: `${data.closedInvestments} closed`,
       icon: BriefcaseBusiness,
       color: "bg-violet-100 text-violet-700",
-      card: "from-violet-50 to-white border-violet-100",
     },
     {
       label: "Pending deposits",
-      value: data.pendingDeposits,
+      value: formatUsd(data.pendingDeposits),
       note: "Awaiting review",
       icon: ArrowDownLeft,
       color: "bg-emerald-100 text-emerald-700",
-      card: "from-emerald-50 to-white border-emerald-100",
     },
     {
       label: "Pending withdrawals",
-      value: data.pendingWithdrawals,
+      value: formatUsd(data.pendingWithdrawals),
       note: "In progress",
       icon: Clock3,
       color: "bg-amber-100 text-amber-700",
-      card: "from-amber-50 to-white border-amber-100",
     },
+  ];
+
+  const actions = [
+    { href: "/user/deposit", label: "Deposit", icon: ArrowDownToLine },
+    { href: "/user/withdraw", label: "Withdraw", icon: ArrowUpFromLine },
+    { href: "/user/invest", label: "Invest", icon: ChartNoAxesCombined },
   ];
 
   return (
     <motion.main
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: "easeOut" }}
+      transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: "easeOut" }}
       className="mx-auto w-full max-w-7xl space-y-6 pb-8"
     >
-      <header className="relative isolate overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-[#030B1F] via-[#082B85] to-[#0645F5] p-6 text-white shadow-[0_24px_60px_rgba(6,69,245,0.18)] backdrop-blur-xl sm:p-8">
-        <div
-          aria-hidden="true"
-          className="absolute -right-12 -top-28 -z-10 h-72 w-72 rounded-full bg-cyan-300/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute bottom-[-100px] right-1/3 -z-10 h-56 w-64 rounded-full bg-indigo-400/15 blur-3xl"
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-white/[0.04] via-transparent to-slate-950/30" />
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      {/* Hero: the balance is the one thing that gets emphasis */}
+      <header className="rounded-3xl bg-gradient-to-br from-[#030B1F] via-[#082B85] to-[#0645F5] p-6 text-white shadow-[0_24px_60px_rgba(6,69,245,0.18)] sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
-            <p className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-100 shadow-inner backdrop-blur-md">
-              Your portfolio at a glance
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Welcome back{user?.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}
+            <h1 className="text-sm font-medium text-blue-100">
+              Welcome back{firstName ? `, ${firstName}` : ""}
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-blue-50/90">
-              Track your wallet balances, investments, and recent account activity.
+            <p className="mt-3 text-xs text-blue-100/80">Available balance</p>
+            <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
+              {balanceLabel}
+            </p>
+            <p className="mt-2 text-xs text-blue-100/70">
+              One USD balance shared across all assets.
             </p>
           </div>
-          <div className="flex w-fit max-w-full flex-wrap gap-2 rounded-2xl border border-white/25 bg-white/10 p-2 shadow-lg shadow-blue-950/10 backdrop-blur-xl">
-            <Link
-              href="/user/deposit"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-cyan-300 bg-white px-4 text-xs font-bold text-[#0645F5] shadow-sm transition hover:border-cyan-500 hover:bg-cyan-50"
-            >
-              <ArrowDownToLine className="h-4 w-4" /> Deposit
-            </Link>
-            <Link
-              href="/user/withdraw"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-violet-300 bg-white px-4 text-xs font-bold text-[#0645F5] shadow-sm transition hover:border-violet-500 hover:bg-violet-50"
-            >
-              <ArrowUpFromLine className="h-4 w-4" /> Withdraw
-            </Link>
-            <Link
-              href="/user/invest"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border-2 border-blue-200 bg-white px-4 text-xs font-bold text-[#0645F5] shadow-sm transition hover:border-blue-500 hover:bg-blue-50"
-            >
-              <ChartNoAxesCombined className="h-4 w-4" /> Invest
-            </Link>
-          </div>
-        </div>
-        <div className="relative mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[11px] text-blue-50/80 backdrop-blur-md">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
-          Live account · USD values at current market rates", or delete the pill
+
+          <nav
+            aria-label="Account actions"
+            className="flex flex-wrap gap-2"
+          >
+            {actions.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#0645F5] shadow-sm transition hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </header>
 
+      <MarketStrip />
+
       <section
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-3"
         aria-label="Account summary"
       >
         {stats.map((stat) => {
@@ -160,209 +247,49 @@ export default function DashboardScreen() {
           return (
             <article
               key={stat.label}
-              className={`rounded-2xl border bg-gradient-to-br p-4 shadow-sm ${stat.card}`}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">
-                    {stat.label}
-                  </p>
-                  <p className="mt-2 text-2xl font-bold tracking-tight text-slate-950">
-                    {stat.value}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-500">{stat.note}</p>
-                </div>
-                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${stat.color}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">
+                  {stat.label}
+                </p>
+                <p className="mt-1.5 truncate text-xl font-bold tracking-tight tabular-nums text-slate-950">
+                  {stat.value}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">{stat.note}</p>
               </div>
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${stat.color}`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
             </article>
           );
         })}
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
-                Wallet overview
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-slate-950">
-                Available balance by asset
-              </h2>
-            </div>
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              {data.wallets.length} assets
-            </span>
-          </div>
-          {chartData.length ? (
-            <div className="mt-3 grid items-center gap-2 md:grid-cols-[1fr_0.9fr]">
-              <div className="relative h-[260px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartData}
-                      dataKey="value"
-                      nameKey="asset"
-                      innerRadius={72}
-                      outerRadius={104}
-                      paddingAngle={4}
-                      cornerRadius={6}
-                      stroke="none"
-                    >
-                      {chartData.map((entry, index) => (
-                        <Cell
-                          key={entry.asset}
-                          fill={CHART_COLORS[index % CHART_COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => currency.format(Number(value))}
-                      contentStyle={{
-                        borderRadius: 12,
-                        border: "1px solid #e2e8f0",
-                        boxShadow: "0 8px 24px rgba(15, 23, 42, .08)",
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                    Total available
-                  </span>
-                  <span className="mt-1 text-xl font-bold text-slate-950">
-                    {currency.format(totalAvailableUsd)}
-                  </span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                {chartData.map((entry, index) => (
-                  <div
-                    key={entry.asset}
-                    className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{
-                          backgroundColor:
-                            CHART_COLORS[index % CHART_COLORS.length],
-                        }}
-                      />
-                      <span className="text-xs font-semibold text-slate-700">
-                        {entry.asset}
-                      </span>
-                    </div>
-                    <span className="text-xs font-semibold tabular-nums text-slate-900">
-                      {currency.format(entry.value)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="mt-5 grid min-h-56 place-items-center rounded-2xl bg-gradient-to-br from-blue-50 to-violet-50 p-6 text-center">
-              <div>
-                <Wallet className="mx-auto h-8 w-8 text-blue-400" />
-                <p className="mt-3 text-sm font-semibold text-slate-800">
-                  Your wallet chart will appear here
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Available balances are currently zero.
-                </p>
-              </div>
-            </div>
-          )}
-        </article>
+      <TradingDeskSection />
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">
-                Your wallets
-              </p>
-              <h2 className="mt-1 text-lg font-bold text-slate-950">
-                Asset balances
-              </h2>
-            </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
-              <Wallet className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-4 space-y-2.5">
-            {data.wallets.map((wallet, index) => (
-              <div
-                key={wallet.asset}
-                className="rounded-xl border border-slate-100 p-3.5 transition hover:border-blue-100 hover:bg-blue-50/40"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-bold text-white"
-                      style={{
-                        backgroundColor:
-                          CHART_COLORS[index % CHART_COLORS.length],
-                      }}
-                    >
-                      {wallet.asset.slice(0, 1)}
-                    </span>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        {wallet.asset}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-slate-500">
-                        Available balance
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-semibold tabular-nums text-slate-900">
-                      {wallet.available} {wallet.asset}
-                    </p>
-                    <p className="mt-0.5 text-[10px] tabular-nums text-slate-500">
-                      {currency.format(Number(wallet.availableUsdDemo) || 0)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-[10px]">
-                  <p className="text-slate-500">
-                    Reserved <span className="ml-1 font-medium text-slate-700">{wallet.reserved}</span>
-                  </p>
-                  <p className="text-right text-slate-500">
-                    Invested <span className="ml-1 font-medium text-slate-700">{wallet.invested}</span>
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section
+        aria-label="Recent activity"
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-700">
-              Ledger
-            </p>
-            <h2 className="mt-1 text-base font-bold text-slate-950">
-              Recent activity
-            </h2>
-          </div>
+          <h2 className="text-base font-bold text-slate-950">Recent activity</h2>
           <Link
             href="/user/transactions"
             className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900"
           >
-            All activity <ArrowRight className="h-3.5 w-3.5" />
+            View all <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
+
         {data.recentTransactions.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+              <thead className="bg-slate-50 text-slate-500">
                 <tr>
-                  {["Date", "Activity", "Asset", "Amount", "Status"].map(
+                  {["Date", "Activity", "Asset", "Amount (USD)", "Status"].map(
                     (label) => (
                       <th key={label} className="px-5 py-3 font-semibold">
                         {label}
@@ -372,37 +299,56 @@ export default function DashboardScreen() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.recentTransactions.map((transaction) => (
-                  <tr
-                    key={transaction._id}
-                    className="transition-colors hover:bg-slate-50/80"
-                  >
-                    <td className="whitespace-nowrap px-5 py-3.5 text-slate-500">
-                      {new Date(transaction.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-5 py-3.5 font-medium capitalize text-slate-800">
-                      {cleanDisplayName(transaction.kind)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">
-                      {transaction.asset}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 font-semibold tabular-nums text-slate-900">
-                      {transaction.amount} {transaction.asset}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold capitalize text-emerald-700">
-                        {transaction.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {data.recentTransactions.map((tx) => {
+                  const status = String(tx.status ?? "").toLowerCase();
+                  const date = new Date(tx.createdAt);
+                  return (
+                    <tr
+                      key={tx._id}
+                      className="transition-colors hover:bg-slate-50/80"
+                    >
+                      <td className="whitespace-nowrap px-5 py-3.5 text-slate-500">
+                        {Number.isNaN(date.getTime())
+                          ? "—"
+                          : date.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
+                      </td>
+                      <td className="px-5 py-3.5 font-medium capitalize text-slate-800">
+                        {cleanDisplayName(tx.kind)}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600">{tx.asset}</td>
+                      <td className="whitespace-nowrap px-5 py-3.5 font-bold tabular-nums text-slate-900">
+                        {formatUsd(tx.amountUSD)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${
+                            STATUS_STYLES[status] ?? "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {tx.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : (
-          <p className="px-5 py-12 text-center text-sm text-slate-500">
-            No account activity yet. Your deposits and investments will appear here.
-          </p>
+          <div className="px-5 py-12 text-center">
+            <p className="text-sm text-slate-600">No activity yet.</p>
+            <Link
+              href="/user/deposit"
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900"
+            >
+              Make your first deposit
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </section>
     </motion.main>

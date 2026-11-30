@@ -10,7 +10,7 @@ import {
 } from "@/features/copy-trading/hooks";
 import type { CopyTrade } from "@/features/copy-trading/types";
 import type { ExpertTrader } from "@/features/expert-traders/types";
-import type { Asset, Wallet } from "@/features/wallets/types";
+import type { Asset } from "@/features/wallets/types";
 import { useWallets } from "@/features/wallets/hooks";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
@@ -19,6 +19,12 @@ type TraderInput = {
   asset: Asset;
   amount: string;
 };
+
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
 
 function initialsOf(name: string) {
   return (
@@ -97,8 +103,11 @@ function CopyRow({
       </div>
       <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
         <p className="text-sm font-bold tabular-nums text-slate-900">
-          {copyTrade.amount} {copyTrade.asset}
+          {Number.isFinite(Number(copyTrade.amountUSD))
+            ? `${currency.format(Number(copyTrade.amountUSD))} USD`
+            : "USD amount unavailable"}
         </p>
+        <p className="text-[10px] text-slate-500">{copyTrade.asset} allocation</p>
         {copyTrade.status === "active" && (
           <button
             type="button"
@@ -117,7 +126,7 @@ function CopyRow({
 function TraderCard({
   trader,
   input,
-  wallet,
+  availableUsdBalance,
   walletsPending,
   walletsError,
   submitting,
@@ -126,7 +135,7 @@ function TraderCard({
 }: {
   trader: ExpertTrader;
   input: TraderInput;
-  wallet?: Wallet;
+  availableUsdBalance: number | null;
   walletsPending: boolean;
   walletsError: boolean;
   submitting: boolean;
@@ -135,25 +144,23 @@ function TraderCard({
 }) {
   const name = cleanDisplayName(trader.name);
   const amountValue = Number(input.amount);
-  const available = Number(wallet?.available);
   const amountIsValid =
-    /^\d{1,12}(?:\.\d{1,18})?$/.test(input.amount) &&
+    /^\d{1,12}(?:\.\d{1,2})?$/.test(input.amount) &&
     Number.isFinite(amountValue) &&
     amountValue > 0;
   const amountExceedsBalance =
     Number.isFinite(amountValue) &&
-    Number.isFinite(available) &&
-    amountValue > available;
+    availableUsdBalance !== null &&
+    amountValue > availableUsdBalance;
   const exceedsBalance =
     amountIsValid &&
-    Boolean(wallet) &&
+    availableUsdBalance !== null &&
     amountExceedsBalance;
   const canSubmitCopy =
     amountIsValid &&
     !walletsPending &&
     !walletsError &&
-    Boolean(wallet) &&
-    Number.isFinite(available) &&
+    availableUsdBalance !== null &&
     !amountExceedsBalance &&
     !submitting;
 
@@ -238,28 +245,29 @@ function TraderCard({
               htmlFor={`copy-amount-${trader._id}`}
               className="text-[11px] font-semibold text-slate-800"
             >
-              Copy amount
+              Copy amount (USD)
             </label>
             <p className="text-right text-[10px] text-slate-600">
-              Available{" "}
+              Available USD{" "}
               {walletsPending
                 ? "loading…"
-                : wallet
-                  ? `${wallet.available} ${input.asset}`
-                  : `— ${input.asset}`}
+                : availableUsdBalance !== null
+                  ? currency.format(availableUsdBalance)
+                  : "unavailable"}
             </p>
           </div>
           <div className="flex gap-2">
             <input
               id={`copy-amount-${trader._id}`}
-              type="text"
+              type="number"
               inputMode="decimal"
-              maxLength={31}
+              min="0.01"
+              step="0.01"
               value={input.amount}
               onChange={(event) =>
                 onInputChange({ ...input, amount: event.target.value })
               }
-              placeholder={`Amount in ${input.asset}`}
+              placeholder="100.00"
               aria-invalid={
                 exceedsBalance || (input.amount !== "" && !amountIsValid)
               }
@@ -285,11 +293,11 @@ function TraderCard({
           </div>
           {walletsError ? (
             <p role="alert" className="mt-2 text-[10px] text-rose-700">
-              Could not load this asset balance.
+              Could not load the shared USD balance.
             </p>
-          ) : wallet && exceedsBalance ? (
+          ) : availableUsdBalance !== null && exceedsBalance ? (
             <p role="status" className="mt-2 text-[10px] text-rose-700">
-              Amount exceeds available balance.
+              Amount exceeds the shared USD balance.
             </p>
           ) : null}
           <button
@@ -332,6 +340,13 @@ export default function CopyTradeScreen() {
   const startCopy = useStartCopyTrade();
   const stopCopy = useStopCopyTrade();
   const activeTraders = traders.data?.data ?? [];
+  const sharedBalanceValue = wallets.data
+    ? Number(wallets.data.balance)
+    : null;
+  const availableUsdBalance =
+    sharedBalanceValue !== null && Number.isFinite(sharedBalanceValue)
+      ? sharedBalanceValue
+      : null;
 
   async function copy(trader: ExpertTrader, input: TraderInput) {
     setMessage("");
@@ -339,10 +354,10 @@ export default function CopyTradeScreen() {
       const record = await startCopy.mutateAsync({
         targetId: trader._id,
         asset: input.asset,
-        amount: input.amount.trim(),
+        amountUSD: input.amount.trim(),
       });
       setMessage(
-        `Now copying ${cleanDisplayName(record.targetName)} with ${record.amount} ${record.asset}.`,
+        `Now copying ${cleanDisplayName(record.targetName)} with ${currency.format(Number(input.amount))} USD.`,
       );
       setTraderInputs((current) => ({
         ...current,
@@ -400,15 +415,12 @@ export default function CopyTradeScreen() {
               asset: "BTC" as Asset,
               amount: "",
             };
-            const wallet = wallets.data?.find(
-              (item) => item.asset === input.asset,
-            );
             return (
               <TraderCard
                 key={trader._id}
                 trader={trader}
                 input={input}
-                wallet={wallet}
+                availableUsdBalance={availableUsdBalance}
                 walletsPending={wallets.isPending}
                 walletsError={Boolean(wallets.error)}
                 submitting={startCopy.isPending}

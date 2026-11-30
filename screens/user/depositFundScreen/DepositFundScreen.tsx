@@ -20,6 +20,16 @@ import {
 import type { Asset } from "@/features/wallets/types";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 
+const formatUsd = (value: string | undefined) => {
+  const amount = Number(value);
+  return value?.trim() && Number.isFinite(amount)
+    ? `$${amount.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} USD`
+    : "USD amount unavailable";
+};
+
 export default function DepositFundScreen() {
   const [asset, setAsset] = useState<Asset>("BTC");
   const [amountUSD, setAmountUSD] = useState("");
@@ -32,6 +42,9 @@ export default function DepositFundScreen() {
   const createDeposit = useCreateDeposit();
   const depositQuery = useDeposit(depositId);
   const submitDeposit = useSubmitDeposit();
+  const amountUsdIsValid =
+    /^\d{1,12}(?:\.\d{1,2})?$/.test(amountUSD.trim()) &&
+    Number(amountUSD) > 0;
   const deposit = depositQuery.data ?? null;
   const submitted = Boolean(deposit && deposit.status !== "draft");
   const selectedAsset = assets.data?.find((item) => item.asset === asset);
@@ -73,6 +86,12 @@ export default function DepositFundScreen() {
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFlowError("");
+    if (!amountUsdIsValid) {
+      setFlowError(
+        "Enter a positive USD amount with up to two decimal places.",
+      );
+      return;
+    }
     try {
       const draft = await createDeposit.mutateAsync({ asset, amountUSD });
       // Never show an address if the API response does not match the asset
@@ -133,8 +152,8 @@ export default function DepositFundScreen() {
           </h1>
         </div>
         <p className="mt-1 text-xs text-slate-600">
-          Choose an asset and amount, transfer to the assigned address, then
-          confirm the transfer for review.
+          Choose a network asset and enter the deposit amount in USD. The
+          backend handles the asset conversion.
         </p>
       </div>
 
@@ -237,7 +256,10 @@ export default function DepositFundScreen() {
                     <span className="mr-2 text-sm text-slate-500">$</span>
                     <input
                       value={amountUSD}
-                      onChange={(event) => setAmountUSD(event.target.value)}
+                      onChange={(event) => {
+                        setAmountUSD(event.target.value);
+                        setFlowError("");
+                      }}
                       type="number"
                       min="0.01"
                       step="0.01"
@@ -277,7 +299,8 @@ export default function DepositFundScreen() {
                   disabled={
                     createDeposit.isPending ||
                     assets.isPending ||
-                    !assets.data?.length
+                    !assets.data?.length ||
+                    !amountUsdIsValid
                   }
                   className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0645F5] text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-50 sm:h-10 sm:flex-1"
                 >
@@ -292,8 +315,8 @@ export default function DepositFundScreen() {
 
               <p className="flex items-start gap-2 text-[10px] leading-5 text-slate-500">
                 <ShieldCheck size={13} className="mt-0.5 shrink-0 text-[#0645F5]" />
-                Use the matching network and transfer the exact amount shown in
-                the next step.
+                Use the selected network. The deposit amount is entered and
+                processed in USD.
               </p>
             </form>
 
@@ -403,10 +426,7 @@ export default function DepositFundScreen() {
                   Transfer amount
                 </p>
                 <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                  {deposit.amount} {deposit.asset}
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  Approx. ${deposit.amountUSD ?? amountUSD} USD
+                  {formatUsd(deposit.amountUSD ?? amountUSD)}
                 </p>
                 <div className="mt-3 h-px bg-slate-100" />
                 <div className="mt-3 flex items-center justify-between text-xs">
@@ -453,7 +473,7 @@ export default function DepositFundScreen() {
                   Transfer amount
                 </p>
                 <p className="mt-1 break-all text-base font-bold leading-6 text-slate-900 sm:text-lg">
-                  {deposit.amount} {deposit.asset}
+                  {formatUsd(deposit.amountUSD ?? amountUSD)}
                 </p>
               </div>
               <div className="min-w-0 sm:pl-2">

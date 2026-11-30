@@ -1,8 +1,5 @@
 export type Asset = "BTC" | "ETH" | "USDT";
-export interface Wallet {
-  asset: Asset;
-  available: string;
-  reserved: string;
-  invested: string;
-  availableUsdDemo: string;
+export interface AvailableBalance {
+  currency: "USD";
+  balance: string;
 }

@@ -11,9 +11,6 @@ import {
 import type { RecoveryChallenge } from "@/features/auth/types";
 import { destinationForUser } from "@/features/auth/utils";
 import {
-  ArrowRight,
-  Check,
-  Copy,
   Eye,
   EyeOff,
   Layers,
@@ -46,26 +43,7 @@ export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [flowError, setFlowError] = useState("");
-  const [phraseCopied, setPhraseCopied] = useState(false);
-  const [phraseCopyError, setPhraseCopyError] = useState("");
 
-  async function copyIndexedRecoveryPhrase() {
-    const phrase = register.data?.challenge?.recoveryPhrase ?? savedChallenge?.recoveryPhrase;
-    if (!phrase) return;
-    const indexedPhrase = phrase
-      .map((word, index) => `${index + 1}. ${word}`)
-      .join("\n");
-    try {
-      await navigator.clipboard.writeText(indexedPhrase);
-      setPhraseCopied(true);
-      setPhraseCopyError("");
-    } catch {
-      setPhraseCopied(false);
-      setPhraseCopyError(
-        "Clipboard access failed. Select and copy the phrase manually.",
-      );
-    }
-  }
   const passwordsMatch =
     form.confirmPassword.length > 0 && form.password === form.confirmPassword;
 
@@ -277,78 +255,25 @@ export default function SignupScreen() {
                     {flowError}
                   </p>
                 )}
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                  Save your recovery phrase somewhere private. It is the only
-                  way to recover access to your account.
-                </p>
-                {confirm.isPending && (
-                  <p role="status" className="text-sm text-slate-600">
-                    Finishing account setup…
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void copyIndexedRecoveryPhrase()}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
-                >
-                  {phraseCopied ? <Check size={14} /> : < Copy size={14} />}
-                  {phraseCopied ? "Copied indexed phrase" : "Copy phrase with indexes"}
-                </button>
-                {phraseCopyError && (
-                  <p role="alert" className="text-xs text-rose-700">
-                    {phraseCopyError}
-                  </p>
-                )}
-                {phraseCopied && (
-                  <p role="status" className="sr-only" aria-live="polite">
-                    Recovery phrase copied with word indexes.
-                  </p>
-                )}
-                <ol className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-                  {challenge.recoveryPhrase.map((word, index) => (
-                    <li
-                      key={`${index}-${word}`}
-                      className="rounded-md bg-slate-100 px-3 py-2"
-                    >
-                      <span className="mr-2 text-slate-500">{index + 1}.</span>
-                      {word}
-                    </li>
-                  ))}
-                </ol>
                 {confirm.error && (
                   <p role="alert" className="text-sm text-rose-700">
                     {confirm.error.message}
                   </p>
                 )}
-                {accountReady && (
-                  <div className="space-y-3">
-                    <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-                      Your account is ready. Save your recovery phrase before leaving this page.
-                    </p>
-                    <Link
-                      href={
-                        accountUser
-                          ? destinationForUser(accountUser)
-                          : "/user/dashboard"
-                      }
-                      onClick={() => {
-                        sessionStorage.removeItem("hantecc:pending-signup");
-                        sessionStorage.removeItem("hantecc:signup-confirmed");
-                      }}
-                      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-bold text-white"
-                    >
-                      Go to your account <ArrowRight size={16} />
-                    </Link>
-                  </div>
-                )}
-                {!accountReady && (
-                  <button
-                    type="button"
-                    disabled
-                    className="h-11 w-full rounded-xl bg-blue-600 text-sm font-bold text-white opacity-60"
+                {!flowError && !confirm.error && (
+                  <p
+                    role="status"
+                    className="flex min-h-20 items-center justify-center gap-3 rounded-lg bg-blue-50 p-4 text-sm font-medium text-blue-800"
                   >
-                    {confirm.isError ? "Account setup needs attention" : "Preparing your account…"}
-                  </button>
+                    <LoaderCircle
+                      size={20}
+                      className="shrink-0 animate-spin"
+                      aria-hidden="true"
+                    />
+                    {accountReady
+                      ? "Your account is ready. Opening your account…"
+                      : "Finishing account setup…"}
+                  </p>
                 )}
               </div>
             ) : (

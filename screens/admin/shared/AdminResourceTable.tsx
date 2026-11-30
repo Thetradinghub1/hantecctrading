@@ -1,12 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Pencil, Search, Trash2 } from "lucide-react";
+import { DollarSign, Pencil, Search, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AdminRow } from "../adminScreen/adminData";
 import type { Pagination } from "@/shared/types/api";
 
 type Column = { key: keyof AdminRow; label: string };
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 type Props = {
   title: string;
   description: string;
@@ -30,6 +37,8 @@ type Props = {
   deleteBeforeEdit?: boolean;
   secondaryActionLabel?: (row: AdminRow) => string | null;
   onSecondaryAction?: (row: AdminRow) => void;
+  balanceActionLabel?: (row: AdminRow) => string | null;
+  onBalanceAction?: (row: AdminRow) => void;
   actionsDisabled?: boolean;
   pagination?: Pagination;
   onPageChange?: (page: number) => void;
@@ -56,6 +65,8 @@ export default function AdminResourceTable({
   deleteBeforeEdit = false,
   secondaryActionLabel,
   onSecondaryAction,
+  balanceActionLabel,
+  onBalanceAction,
   actionsDisabled = false,
   pagination,
   onPageChange,
@@ -181,7 +192,11 @@ export default function AdminResourceTable({
                 </th>
               ))}
               <th className="px-4 py-3 font-semibold">Status</th>
-              {(actionLabel || secondaryActionLabel || editAction || deleteAction) && (
+              {(actionLabel ||
+                secondaryActionLabel ||
+                editAction ||
+                deleteAction ||
+                balanceActionLabel) && (
                 <th className="w-40 whitespace-nowrap px-4 py-3 text-right font-semibold">
                   Actions
                 </th>
@@ -197,7 +212,13 @@ export default function AdminResourceTable({
                         length:
                           columns.length +
                           1 +
-                          (actionLabel || secondaryActionLabel || editAction || deleteAction ? 1 : 0),
+                          (actionLabel ||
+                          secondaryActionLabel ||
+                          editAction ||
+                          deleteAction ||
+                          balanceActionLabel
+                            ? 1
+                            : 0),
                       },
                       (_, cellIndex) => (
                         <td key={cellIndex} className="px-4 py-4">
@@ -218,10 +239,15 @@ export default function AdminResourceTable({
                   <td
                     key={column.key}
                     title={String(row[column.key] ?? "")}
-                    className={`max-w-[190px] px-4 py-3 align-middle text-slate-700 ${["id", "name", "detail"].includes(column.key) ? "truncate whitespace-nowrap" : "whitespace-nowrap"}`}
+                    className={`max-w-[190px] px-4 py-3 align-middle text-slate-700 ${["id", "name", "detail"].includes(column.key) ? "truncate whitespace-nowrap" : "whitespace-nowrap"} ${column.key === "amount" ? "font-bold text-slate-950" : ""}`}
                   >
-                    {column.key === "amount" && typeof row.amount === "number"
-                      ? row.amount.toFixed(8)
+                    {column.key === "amount"
+                      ? row.amount === null
+                        ? "—"
+                        : typeof row.amount === "number" &&
+                            Number.isFinite(row.amount)
+                          ? usdFormat.format(row.amount)
+                          : "USD amount unavailable"
                       : String(row[column.key] ?? "—")}
                   </td>
                 ))}
@@ -232,7 +258,11 @@ export default function AdminResourceTable({
                     {row.status}
                   </span>
                 </td>
-                {(actionLabel || secondaryActionLabel || editAction || deleteAction) && (
+                {(actionLabel ||
+                  secondaryActionLabel ||
+                  editAction ||
+                  deleteAction ||
+                  balanceActionLabel) && (
                   <td className="whitespace-nowrap px-4 py-3 text-right align-middle">
                     <div className="flex justify-end gap-1.5">
                       {actionLabel?.(row) && (
@@ -259,6 +289,18 @@ export default function AdminResourceTable({
                           <Pencil size={14} aria-hidden="true" />
                         </button>
                         )}
+                      {balanceActionLabel?.(row) && (
+                        <button
+                          type="button"
+                          disabled={actionsDisabled}
+                          onClick={() => onBalanceAction?.(row)}
+                          aria-label={`${balanceActionLabel(row)} ${row.name ?? resource}`}
+                          title={balanceActionLabel(row) ?? "Edit balance"}
+                          className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+                        >
+                          <DollarSign size={14} aria-hidden="true" />
+                        </button>
+                      )}
                       {!deleteBeforeEdit && renderDeleteButton(row)}
                       {secondaryActionLabel?.(row) && (
                         <button
@@ -278,7 +320,17 @@ export default function AdminResourceTable({
             {!loading && filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={columns.length + 1 + (actionLabel || secondaryActionLabel || editAction || deleteAction ? 1 : 0)}
+                  colSpan={
+                    columns.length +
+                    1 +
+                    (actionLabel ||
+                    secondaryActionLabel ||
+                    editAction ||
+                    deleteAction ||
+                    balanceActionLabel
+                      ? 1
+                      : 0)
+                  }
                   className="px-4 py-12 text-center text-sm text-slate-500"
                 >
                   No {resource} found.

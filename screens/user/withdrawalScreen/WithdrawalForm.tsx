@@ -38,6 +38,9 @@ const formatUsd = (value: number) =>
     maximumFractionDigits: 2,
   });
 
+const gasFeeForAmount = (amountUsd: number) =>
+  (Math.floor(amountUsd / 1000) + 1) * 100;
+
 const assetNames: Record<WithdrawalAsset, string> = {
   BTC: "Bitcoin",
   ETH: "Ethereum",
@@ -100,24 +103,39 @@ export default function WithdrawalForm({
     useState<Withdrawal | null>(initialWithdrawal ?? null);
   const [error, setError] = useState("");
   const [showValidationErrors, setShowValidationErrors] = useState(false);
+  const [gasFeeAcknowledged, setGasFeeAcknowledged] = useState(false);
 
   const amountValue = Number(amount);
+  const submittedAmountUsd = submittedWithdrawal?.amountUSD?.trim()
+    ? Number.isFinite(Number(submittedWithdrawal.amountUSD))
+      ? Number(submittedWithdrawal.amountUSD)
+      : null
+    : Number.isFinite(amountValue) && amountValue > 0
+      ? amountValue
+      : null;
+  const gasFeeUsd = gasFeeForAmount(amountValue);
   const networks = withdrawalNetworks[asset];
-  const availableBalanceUsd =
-    config.balancesUsd?.[asset] ?? config.availableBalanceUsd;
+  const availableBalanceUsd = config.availableBalanceUsd;
   const amountExceedsBalance =
     amount.trim() !== "" &&
-    config.balancesUsd?.[asset] !== undefined &&
+    Number.isFinite(availableBalanceUsd) &&
     Number.isFinite(amountValue) &&
     amountValue > availableBalanceUsd;
 
   const amountError = useMemo(() => {
     if (amount.trim() === "") return "";
-    if (!Number.isFinite(amountValue) || amountValue <= 0) {
-      return "Enter a valid withdrawal amount.";
+    if (
+      !/^\d{1,12}(?:\.\d{1,2})?$/.test(amount.trim()) ||
+      !Number.isFinite(amountValue) ||
+      amountValue <= 0
+    ) {
+      return "Enter a valid USD withdrawal amount with up to two decimal places.";
+    }
+    if (!Number.isFinite(availableBalanceUsd)) {
+      return "Your shared USD balance is unavailable. Try again shortly.";
     }
     if (amountValue > availableBalanceUsd) {
-      return "Amount exceeds your available balance.";
+      return "Amount exceeds your shared USD balance.";
     }
     return "";
   }, [amount, amountValue, availableBalanceUsd]);
@@ -169,6 +187,7 @@ export default function WithdrawalForm({
       setError(validationMessage);
       return;
     }
+    setGasFeeAcknowledged(false);
     try {
       onReview?.(request);
       setStep("review");
@@ -182,6 +201,10 @@ export default function WithdrawalForm({
   };
 
   const confirmWithdrawal = async () => {
+    if (!gasFeeAcknowledged) {
+      setError("Please acknowledge the separate network gas-fee estimate.");
+      return;
+    }
     setError("");
     try {
       const withdrawal = await onSubmit(request);
@@ -205,6 +228,7 @@ export default function WithdrawalForm({
     setSubmittedWithdrawal(null);
     setError("");
     setShowValidationErrors(false);
+    setGasFeeAcknowledged(false);
     onReset?.();
   };
 
@@ -330,8 +354,6 @@ export default function WithdrawalForm({
               <WithdrawalAssetPicker
                 value={asset}
                 onChange={changeAsset}
-                balancesUsd={config.balancesUsd}
-                amountExceedsBalance={amountExceedsBalance}
               />
 
               <label className="block">
@@ -445,39 +467,24 @@ export default function WithdrawalForm({
 
               <p className="flex items-start gap-2 text-[10px] leading-5 text-slate-500">
                 <Info size={13} className="mt-0.5 shrink-0 text-[#0645F5]" />
-                Double-check the address. Withdrawals can't be reversed.
+                Double-check the address. Withdrawals can&apos;t be reversed.
               </p>
             </form>
 
             <aside className="flex min-w-0 flex-col gap-3">
-              <div className="rounded-2xl border border-[#0645F5]/20 bg-[#FFFFFF] p-3.5">
+              <div className="rounded-2xl border border-[#0645F5]/20 bg-white p-3.5">
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#3D70FF]">
-                  Available balance · {asset}
+                  Shared USD balance
                 </p>
                 <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                  ${formatUsd(availableBalanceUsd)}
+                  {Number.isFinite(availableBalanceUsd)
+                    ? `$${formatUsd(availableBalanceUsd)} USD`
+                    : "Balance unavailable"}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Funds currently available to withdraw from your {asset} wallet
+                  Available for withdrawal regardless of the selected network.
                 </p>
-                <div className="mt-3 h-px bg-white/[0.08]" />
-                <div className="mt-3 flex items-center justify-between text-xs">
-                  <span className="text-slate-600">Requested amount</span>
-                  <span className="font-semibold text-slate-900">
-                    ${formatUsd(amountValue || 0)}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className="text-slate-600">Remaining balance</span>
-                  <span className="font-semibold text-[#3D70FF]">
-                    $
-                    {formatUsd(
-                      Math.max(0, availableBalanceUsd - (amountValue || 0)),
-                    )}
-                  </span>
-                </div>
               </div>
-
               <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-3.5">
                 <div className="flex items-center gap-2 text-slate-900">
                   <ShieldCheck size={16} className="text-[#0645F5]" />
@@ -512,13 +519,13 @@ export default function WithdrawalForm({
                     ],
                     [
                       "02",
-                      "Review request",
-                      "Check your details before submitting.",
+                      "Review fees",
+                      "Check the request and gas-fee estimate.",
                     ],
                     [
                       "03",
-                      "Pending review",
-                      "Track your request while it is being reviewed.",
+                      "Confirm request",
+                      "Submit it and track its review status.",
                     ],
                   ].map(([number, title, description]) => (
                     <div key={number} className="flex gap-3">
@@ -555,6 +562,47 @@ export default function WithdrawalForm({
               </p>
             </div>
 
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-amber-950">
+                  Estimated network gas fee
+                </p>
+                <p className="text-lg font-bold tabular-nums text-amber-950">
+                  ${formatUsd(gasFeeUsd)}
+                </p>
+              </div>
+              <p className="mt-1 text-xs leading-5 text-amber-900">
+                The estimate increases by $100 for each $1,000 withdrawal
+                bracket or part of one.
+              </p>
+              <p className="mt-2 text-xs leading-5 text-amber-900">
+                This is an estimate based on your withdrawal amount. It is
+                separate from the requested amount and is not collected or
+                deducted by this app.
+              </p>
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              <input
+                type="checkbox"
+                checked={gasFeeAcknowledged}
+                onChange={(event) =>
+                  setGasFeeAcknowledged(event.target.checked)
+                }
+                aria-required="true"
+                className="mt-1 h-4 w-4 shrink-0 accent-amber-700"
+              />
+              <span>
+                <span className="block font-semibold">
+                  I understand the network fee is separate
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-amber-900">
+                  The estimate above is not added to my withdrawal or deducted
+                  from my USD balance.
+                </span>
+              </span>
+            </label>
+
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
               {[
                 ["Full name", fullName],
@@ -581,7 +629,7 @@ export default function WithdrawalForm({
 
             <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-[10px] leading-5 text-slate-600">
               <ShieldCheck size={14} className="mt-0.5 shrink-0 text-blue-600" />
-              Withdrawals are sent on-chain and can't be reversed.
+              Withdrawals are sent on-chain and can&apos;t be reversed.
             </div>
 
             <div className="flex flex-col-reverse items-stretch gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
@@ -589,6 +637,7 @@ export default function WithdrawalForm({
                 type="button"
                 onClick={() => {
                   setError("");
+                  setGasFeeAcknowledged(false);
                   onBackFromReview?.();
                   setStep("details");
                 }}
@@ -599,10 +648,11 @@ export default function WithdrawalForm({
               <button
                 type="button"
                 onClick={() => void confirmWithdrawal()}
-                disabled={isSubmitting}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:opacity-60 sm:h-10 sm:min-h-10 sm:flex-1"
+                disabled={isSubmitting || !gasFeeAcknowledged}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#3D70FF] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:min-h-10 sm:flex-1"
               >
-                {isSubmitting ? "Submitting..." : "Submit withdrawal"} <CheckCircle2 size={14} />
+                {isSubmitting ? "Submitting..." : "Confirm withdrawal"}{" "}
+                <CheckCircle2 size={14} />
               </button>
             </div>
           </div>
@@ -629,16 +679,12 @@ export default function WithdrawalForm({
                 Requested amount
               </p>
               <p className="mt-1 text-xl font-bold text-slate-900">
-                {submittedWithdrawal.amount} {submittedWithdrawal.asset}
+                {submittedAmountUsd === null
+                  ? "USD amount unavailable"
+                  : `$${formatUsd(submittedAmountUsd)} USD`}
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                {submittedWithdrawal.network}
-              </p>
-              <p className="mt-1 text-xs text-slate-600">
-                USD value: $
-                {formatUsd(
-                  Number(submittedWithdrawal.amountUSD ?? amountValue),
-                )}
+                {submittedWithdrawal.asset} · {submittedWithdrawal.network}
               </p>
               <p className="mt-1 text-xs font-semibold capitalize text-amber-700">
                 Status: {submittedWithdrawal.status}

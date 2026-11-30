@@ -9,7 +9,19 @@ export interface AdminUser extends UserProfile {
   createdAt: string;
   role: "user" | "admin";
   status: "pending" | "active" | "suspended";
+  currency?: "USD";
+  balance?: string;
   updatedAt?: string;
+}
+export interface AdminUserBalance {
+  currency: "USD";
+  balance: string;
+  reserved: string;
+  invested: string;
+}
+export interface SetAdminUserBalanceInput {
+  balance: string;
+  reason?: string;
 }
 export interface ChangeUserStatusInput {
   status: "active" | "suspended";

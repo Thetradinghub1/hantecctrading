@@ -49,7 +49,7 @@ export function useWithdrawalEvents(onChange: () => void) {
       retry = setTimeout(async () => {
         try {
           // The shared API helper handles session renewal when possible.
-          await api.get("/api/v1/wallets");
+          await api.get("/api/v1/balance");
         } catch {
           // Keep the periodic refresh fallback active while disconnected.
         }

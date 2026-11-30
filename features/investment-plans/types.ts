@@ -11,4 +11,7 @@ export interface InvestmentPlan {
   active: boolean;
   updatedBy?: string;
   mode: "simulation";
+  direction?: "buy" | "sell";
+  expectedRoiPercent?: number;
+  referencePriceUSD?: string;
 }

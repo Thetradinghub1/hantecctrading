@@ -4,6 +4,8 @@ Each endpoint below shows the HTTP success status and the JSON body in the forma
 
 Paginated endpoints return `data` and `pagination`. The examples show one result on page 1. An empty result set has `data: []`, `total: 0`, and `totalPages: 0`.
 
+The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Monetary inputs use `amountUSD`. The response's `amount` is a native-asset quote at fixed simulation rates; use `amountUSD` for USD display and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment and copy-trade `asset` fields select a market, while deposit and withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
+
 Send `X-App-Request: sandbox` with mutations. The browser uses the HTTP-only `lab_access` and `lab_refresh` cookies for session handling. Enable credentialed requests where needed.
 
 ## Public and authentication endpoints
@@ -238,7 +240,9 @@ Requires an access cookie. Revokes sessions and clears both cookies.
   "role": "user",
   "status": "active",
   "phoneNumber": "0000000000",
-  "updatedAt": "2026-01-06T12:00:00.000Z"
+  "updatedAt": "2026-01-06T12:00:00.000Z",
+  "currency": "USD",
+  "balance": "300.00"
 }
 ```
 
@@ -270,47 +274,26 @@ Requires an access cookie. Revokes sessions and clears both cookies.
 ```json
 {
   "mode": "simulation",
-  "wallets": [
-    {
-      "asset": "BTC",
-      "available": "0.00500000",
-      "reserved": "0.00000000",
-      "invested": "0.00500000",
-      "availableUsdDemo": "300.00"
-    },
-    {
-      "asset": "ETH",
-      "available": "0.000000000000000000",
-      "reserved": "0.000000000000000000",
-      "invested": "0.000000000000000000",
-      "availableUsdDemo": "0.00"
-    },
-    {
-      "asset": "USDT",
-      "available": "0.000000",
-      "reserved": "0.000000",
-      "invested": "0.000000",
-      "availableUsdDemo": "0.00"
-    }
-  ],
+  "currency": "USD",
+  "balance": "300.00",
+  "reserved": "0.00",
+  "invested": "300.00",
   "activeInvestments": 1,
+  "pendingInvestments": 0,
   "closedInvestments": 0,
-  "pendingDeposits": 0,
-  "pendingWithdrawals": 0,
+  "pendingDeposits": "0.00",
+  "pendingWithdrawals": "0.00",
   "recentTransactions": [
     {
       "_id": "00000000-0000-4000-8000-000000000009",
       "createdAt": "2026-01-07T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
+      "balanceDeltaUSD": "-300.00",
       "kind": "demo_allocation",
       "reference": "00000000-0000-4000-8000-000000000007",
       "operation": "investments:00000000-0000-4000-8000-000000000007:open",
-      "delta": {
-        "available": "-500000",
-        "invested": "500000"
-      },
       "status": "completed",
       "mode": "simulation"
     }
@@ -318,39 +301,57 @@ Requires an access cookie. Revokes sessions and clears both cookies.
 }
 ```
 
-`recentTransactions` contains up to 10 ledger entries and can be `[]`. `pendingWithdrawals` counts both `pending` and `approved` requests. Wallet balance fields use native asset units. `availableUsdDemo` uses the fixed sandbox USD rate.
+`recentTransactions` contains up to 10 ledger entries and can be `[]`. `pendingDeposits` is the USD total awaiting review. `pendingWithdrawals` is the USD total for pending and approved withdrawals awaiting completion. Both totals are decimal strings and return `"0.00"` when empty. The investment indicators are record counts. The balance fields are USD-denominated; `balance` is the shared available amount.
+
+### `GET /api/v1/market-tickers`
+
+Returns the public fixed simulation quotes as an array:
+
+```json
+[
+  {
+    "id": "42e00c89-1818-4a3b-8cf2-e7b9330f642b",
+    "symbol": "BTCUSD",
+    "name": "Bitcoin",
+    "rate": "58904.00",
+    "variance24h": "-1.65",
+    "createdAt": "2026-11-30T13:00:00.000Z",
+    "updatedAt": "2026-11-30T13:00:00.000Z"
+  }
+]
+```
+
+`rate` is a USD decimal string and `variance24h` is a signed percentage string; display the latter with a `%` suffix.
 
 ### `GET /api/v1/wallets`
 
 **200 OK**
 
 ```json
-[
-  {
-    "asset": "BTC",
-    "available": "0.00500000",
-    "reserved": "0.00000000",
-    "invested": "0.00500000",
-    "availableUsdDemo": "300.00"
-  },
-  {
-    "asset": "ETH",
-    "available": "0.000000000000000000",
-    "reserved": "0.000000000000000000",
-    "invested": "0.000000000000000000",
-    "availableUsdDemo": "0.00"
-  },
-  {
-    "asset": "USDT",
-    "available": "0.000000",
-    "reserved": "0.000000",
-    "invested": "0.000000",
-    "availableUsdDemo": "0.00"
-  }
-]
+{
+  "currency": "USD",
+  "balance": "300.00",
+  "reserved": "0.00",
+  "invested": "300.00"
+}
 ```
 
-`available`, `reserved`, and `invested` are strings in native asset units. `availableUsdDemo` is a two-decimal USD string.
+`balance`, `reserved`, and `invested` are decimal strings in USD.
+
+### `GET /api/v1/balance`
+
+Use this endpoint when the UI only needs the signed-in user's available USD balance.
+
+**200 OK**
+
+```json
+{
+  "currency": "USD",
+  "balance": "300.00"
+}
+```
+
+`balance` is a decimal string in USD.
 
 
 ### `GET /api/v1/deposits/assets`
@@ -407,7 +408,6 @@ One entry per supported asset.
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
-  "amount": "0.01000000",
   "amountUSD": "600.00",
   "label": "DEMO-BTC-LAB-001",
   "network": "Bitcoin Native",
@@ -426,7 +426,6 @@ One entry per supported asset.
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
-  "amount": "0.01000000",
   "amountUSD": "600.00",
   "label": "DEMO-BTC-LAB-001",
   "network": "Bitcoin Native",
@@ -450,7 +449,6 @@ One entry per supported asset.
       "createdAt": "2026-01-05T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.01000000",
       "amountUSD": "600.00",
       "label": "DEMO-BTC-LAB-001",
       "network": "Bitcoin Native",
@@ -510,7 +508,6 @@ Deposit statuses are `draft`, `pending`, `approved`, and `rejected`. Older recor
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
-  "amount": "0.00500000",
   "amountUSD": "300.00",
   "fullName": "Alex Morgan",
   "phoneNumber": "0000000000",
@@ -533,7 +530,6 @@ Deposit statuses are `draft`, `pending`, `approved`, and `rejected`. Older recor
       "createdAt": "2026-01-05T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.00500000",
       "amountUSD": "300.00",
       "fullName": "Alex Morgan",
       "phoneNumber": "0000000000",
@@ -569,7 +565,6 @@ Withdrawal statuses are `pending`, `approved`, `completed`, and `rejected`. Olde
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
-  "amount": "0.00500000",
   "amountUSD": "300.00",
   "fullName": "Alex Morgan",
   "phoneNumber": "0000000000",
@@ -678,7 +673,7 @@ Active plan.
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "active",
   "mode": "simulation",
   "maturityDate": "2026-01-14T12:00:00.000Z"
@@ -716,7 +711,7 @@ Active plan.
         "mode": "simulation"
       },
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
       "status": "closed",
       "mode": "simulation",
       "maturityDate": "2026-01-14T12:00:00.000Z",
@@ -765,7 +760,7 @@ Open investments use `status: active` and omit `closedAt`. `targetSnapshot` cont
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "active",
   "mode": "simulation",
   "maturityDate": "2026-01-14T12:00:00.000Z"
@@ -908,7 +903,7 @@ Active profile.
     "risk": "low"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "active",
   "mode": "simulation"
 }
@@ -938,7 +933,7 @@ Active profile.
         "mode": "simulation"
       },
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
       "status": "active",
       "mode": "simulation"
     }
@@ -978,7 +973,7 @@ Closed records include `closedAt`. `targetSnapshot` contains the trader profile 
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "active",
   "mode": "simulation"
 }
@@ -1008,7 +1003,7 @@ After closing, a detail read returns `status: closed` and `closedAt`.
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "closed",
   "mode": "simulation"
 }
@@ -1028,14 +1023,11 @@ After closing, a detail read returns `status: closed` and `closedAt`.
       "createdAt": "2026-01-07T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
+      "balanceDeltaUSD": "-300.00",
       "kind": "demo_allocation",
       "reference": "00000000-0000-4000-8000-000000000007",
       "operation": "investments:00000000-0000-4000-8000-000000000007:open",
-      "delta": {
-        "available": "-500000",
-        "invested": "500000"
-      },
       "status": "completed",
       "mode": "simulation"
     }
@@ -1051,7 +1043,7 @@ After closing, a detail read returns `status: closed` and `closedAt`.
 }
 ```
 
-`delta` values are signed integer strings in the asset's smallest units. The keys present depend on which balances the operation supplied.
+New ledger entries use `balanceDeltaUSD` for the shared USD balance change. Older records may retain a legacy `delta` object.
 
 ### `GET /api/v1/transactions/{id}`
 
@@ -1063,20 +1055,17 @@ After closing, a detail read returns `status: closed` and `closedAt`.
   "createdAt": "2026-01-07T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
+  "balanceDeltaUSD": "-300.00",
   "kind": "demo_allocation",
   "reference": "00000000-0000-4000-8000-000000000007",
   "operation": "investments:00000000-0000-4000-8000-000000000007:open",
-  "delta": {
-    "available": "-500000",
-    "invested": "500000"
-  },
   "status": "completed",
   "mode": "simulation"
 }
 ```
 
-`amount` uses native asset units. `delta` values use the asset's smallest units.
+`amountUSD` is the USD amount used for display. Older records may include only a native-asset `amount` and cannot be displayed as USD.
 
 ## Admin endpoints
 
@@ -1129,7 +1118,7 @@ After closing, a detail read returns `status: closed` and `closedAt`.
 }
 ```
 
-`status` can be `pending`, `active`, or `suspended`. `role` can be `user` or `admin`. `phoneNumber` and `updatedAt` can be absent.
+`status` can be `pending`, `active`, or `suspended`. `role` can be `user` or `admin`. `phoneNumber` and `updatedAt` can be absent. User rows include the available USD `balance` and `currency`.
 
 ### `PATCH /api/v1/admin/users/{id}/status`
 
@@ -1138,6 +1127,34 @@ After closing, a detail read returns `status: closed` and `closedAt`.
 ```json
 {
   "ok": true
+}
+```
+
+### `GET /api/v1/admin/users/{id}/balance`
+
+**200 OK**
+
+```json
+{
+  "currency": "USD",
+  "balance": "300.00",
+  "reserved": "20.00",
+  "invested": "50.00"
+}
+```
+
+### `PATCH /api/v1/admin/users/{id}/balance`
+
+Send `{ "balance": "250.00", "reason": "Balance correction" }` to set the user's available USD balance. `reason` is optional, zero is valid, and reserved and invested balances are preserved. The change is recorded in the ledger and audit log.
+
+**200 OK**
+
+```json
+{
+  "currency": "USD",
+  "balance": "250.00",
+  "reserved": "20.00",
+  "invested": "50.00"
 }
 ```
 
@@ -1259,7 +1276,6 @@ The response contains the new `status` and the fields from before the review. Fe
       "createdAt": "2026-01-05T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.00500000",
       "amountUSD": "300.00",
       "fullName": "Alex Morgan",
       "phoneNumber": "0000000000",
@@ -1570,7 +1586,7 @@ Updated plan with `active: false`.
         "mode": "simulation"
       },
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
       "status": "closed",
       "mode": "simulation",
       "maturityDate": "2026-01-14T12:00:00.000Z",
@@ -1619,7 +1635,7 @@ Open investments use `status: active` and omit `closedAt`.
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "closed",
   "mode": "simulation",
   "maturityDate": "2026-01-14T12:00:00.000Z"
@@ -1743,7 +1759,7 @@ Updated profile with `active: false`.
         "mode": "simulation"
       },
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
       "status": "active",
       "mode": "simulation"
     }
@@ -1783,7 +1799,7 @@ Closed records include `closedAt`.
     "mode": "simulation"
   },
   "asset": "BTC",
-  "amount": "0.00500000",
+  "amountUSD": "300.00",
   "status": "closed",
   "mode": "simulation"
 }
@@ -1803,14 +1819,11 @@ Closed records include `closedAt`.
       "createdAt": "2026-01-07T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
       "asset": "BTC",
-      "amount": "0.00500000",
+      "amountUSD": "300.00",
+      "balanceDeltaUSD": "-300.00",
       "kind": "demo_allocation",
       "reference": "00000000-0000-4000-8000-000000000007",
       "operation": "investments:00000000-0000-4000-8000-000000000007:open",
-      "delta": {
-        "available": "-500000",
-        "invested": "500000"
-      },
       "status": "completed",
       "mode": "simulation"
     }

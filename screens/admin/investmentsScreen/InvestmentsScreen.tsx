@@ -16,7 +16,7 @@ export default function InvestmentsScreen() {
   const rows: AdminRow[] = (investments.data?.data ?? []).map((investment) => ({
     id: investment._id,
     name: cleanDisplayName(investment.targetName),
-    amount: Number(investment.amount),
+    amount: Number(investment.amountUSD),
     asset: investment.asset,
     date: new Date(investment.createdAt).toLocaleDateString(),
     status: displayStatus(investment.status),
@@ -33,7 +33,7 @@ export default function InvestmentsScreen() {
         { key: "detail", label: "User ID" },
         { key: "name", label: "Plan" },
         { key: "asset", label: "Asset" },
-        { key: "amount", label: "Native amount" },
+        { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Opened" },
       ]}
       statuses={["Active", "Closed"]}

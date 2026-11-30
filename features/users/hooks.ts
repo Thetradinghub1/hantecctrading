@@ -2,7 +2,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import { authKeys, useMe } from "@/features/auth/hooks";
-import type { ChangeUserStatusInput, UpdateProfileInput } from "./types";
+import type {
+  AdminUserBalance,
+  ChangeUserStatusInput,
+  SetAdminUserBalanceInput,
+  UpdateProfileInput,
+} from "./types";
 import type { AdminUser } from "./types";
 import type { ApiListResponse, ApiSuccess } from "@/shared/types/api";
 export { useMe };
@@ -46,6 +51,42 @@ export function useChangeUserStatus() {
       (await api.patch<ApiSuccess>(`/api/v1/admin/users/${id}/status`, input))
         .data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+export function useUpdateAdminUserName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, fullName }: { id: string; fullName: string }) =>
+      (
+        await api.patch<unknown>(
+          `/api/v1/admin/users/${encodeURIComponent(id)}`,
+          { fullName },
+        )
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+export function useSetAdminUserBalance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...input
+    }: { id: string } & SetAdminUserBalanceInput) =>
+      (
+        await api.patch<AdminUserBalance>(
+          `/api/v1/admin/users/${encodeURIComponent(id)}/balance`,
+          input,
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      qc.invalidateQueries({ queryKey: ["admin", "transactions"] });
+      qc.invalidateQueries({ queryKey: ["admin", "audit-logs"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
+    },
   });
 }
 

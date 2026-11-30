@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/features/auth/store";
 import {
+  Activity,
   Layers,
   LayoutDashboard,
   Users,
@@ -38,6 +39,10 @@ const navGroups = [
         label: "Investment plans",
         href: "/admin/investment-plans",
         icon: ChartNoAxesCombined,
+      },
+      {
+        href: "/admin/market",
+        icon: Activity,
       },
       { label: "Copy trading", href: "/admin/copy-trading", icon: TrendingUp },
     ],

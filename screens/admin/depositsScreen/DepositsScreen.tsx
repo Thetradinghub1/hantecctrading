@@ -14,7 +14,8 @@ export default function DepositsScreen() {
   const rows: AdminRow[] = (deposits.data?.data ?? []).map((deposit) => ({
     id: deposit._id,
     name: deposit.userId,
-    amount: Number(deposit.amount),
+    amount:
+      deposit.amountUSD === undefined ? undefined : Number(deposit.amountUSD),
     asset: deposit.asset,
     network: deposit.network,
     detail: deposit.label ?? "No active address",
@@ -33,7 +34,7 @@ export default function DepositsScreen() {
         { key: "name", label: "User ID" },
         { key: "asset", label: "Asset" },
         { key: "network", label: "Network" },
-        { key: "amount", label: "Native amount" },
+        { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Created" },
         { key: "detail", label: "Deposit label" },
       ]}

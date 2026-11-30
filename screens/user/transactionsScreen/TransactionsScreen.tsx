@@ -19,6 +19,7 @@ import TransactionRow from "./TransactionRow";
 import type { Transaction, TransactionType } from "./transactionTypes";
 import { useTransactions } from "@/features/transactions/hooks";
 import { useDeposits } from "@/features/deposits/hooks";
+import { useWithdrawals } from "@/features/withdrawals/hooks";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 
 type DateFilter = "All time" | "Today" | "Last 7 days" | "Last 30 days";
@@ -44,6 +45,12 @@ const money = (value: number) =>
     maximumFractionDigits: 2,
   });
 
+const amountUsd = (value: string | undefined) => {
+  if (!value?.trim()) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+};
+
 function matchesDate(dateValue: string, filter: DateFilter) {
   if (filter === "All time") return true;
 
@@ -66,6 +73,7 @@ export default function TransactionsScreen() {
   const [page, setPage] = useState(1);
   const transactionsQuery = useTransactions(page);
   const pendingDepositsQuery = useDeposits({ status: "pending", page });
+  const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
   const transactions: Transaction[] = [
     ...(transactionsQuery.data?.data ?? []).map((item) => {
       const normalizedKind = item.kind.toLowerCase();
@@ -79,7 +87,7 @@ export default function TransactionsScreen() {
       return {
         id: item._id,
         type,
-        amount: Number(item.amount),
+        amountUsd: amountUsd(item.amountUSD),
         asset: item.asset,
         status:
           item.status === "completed"
@@ -102,10 +110,25 @@ export default function TransactionsScreen() {
       .map((deposit) => ({
         id: deposit._id,
         type: "Deposit" as const,
-        amount: Number(deposit.amount),
+        amountUsd: amountUsd(deposit.amountUSD),
         asset: deposit.asset,
         status: "Pending" as const,
         createdAt: deposit.createdAt,
+      })),
+    ...(pendingWithdrawalsQuery.data?.data ?? [])
+      .filter(
+        (withdrawal) =>
+          !(transactionsQuery.data?.data ?? []).some(
+            (transaction) => transaction.reference === withdrawal._id,
+          ),
+      )
+      .map((withdrawal) => ({
+        id: withdrawal._id,
+        type: "Withdrawal" as const,
+        amountUsd: amountUsd(withdrawal.amountUSD),
+        asset: withdrawal.asset,
+        status: "Pending" as const,
+        createdAt: withdrawal.createdAt,
       })),
   ].sort(
     (left, right) =>
@@ -138,7 +161,7 @@ export default function TransactionsScreen() {
   }, [transactions, query, typeFilter, dateFilter]);
 
   const totalVolume = filteredTransactions.reduce(
-    (sum, transaction) => sum + transaction.amount,
+    (sum, transaction) => sum + (transaction.amountUsd ?? 0),
     0,
   );
   const pendingCount = filteredTransactions.filter(
@@ -162,15 +185,21 @@ export default function TransactionsScreen() {
 
   return (
     <main className="w-full space-y-6">
-      {transactionsQuery.isPending && (
+      {(transactionsQuery.isPending ||
+        pendingDepositsQuery.isPending ||
+        pendingWithdrawalsQuery.isPending) && (
         <LoadingIndicator label="Loading transactions…" />
       )}
-      {(transactionsQuery.error || pendingDepositsQuery.error) && (
+      {(transactionsQuery.error ||
+        pendingDepositsQuery.error ||
+        pendingWithdrawalsQuery.error) && (
         <p
           role="alert"
           className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
         >
-          {transactionsQuery.error?.message ?? pendingDepositsQuery.error?.message}
+          {transactionsQuery.error?.message ??
+            pendingDepositsQuery.error?.message ??
+            pendingWithdrawalsQuery.error?.message}
         </p>
       )}
       {/* HEADER */}
@@ -342,7 +371,8 @@ export default function TransactionsScreen() {
             of{" "}
             <span className="font-semibold text-slate-700">
               {(transactionsQuery.data?.pagination.total ?? 0) +
-                (pendingDepositsQuery.data?.pagination.total ?? 0)}
+                (pendingDepositsQuery.data?.pagination.total ?? 0) +
+                (pendingWithdrawalsQuery.data?.pagination.total ?? 0)}
             </span>{" "}
             transactions
           </p>
@@ -366,7 +396,7 @@ export default function TransactionsScreen() {
           <span className="text-[10px] text-slate-500">
             Volume:{" "}
             <span className="font-semibold text-slate-700">
-              {money(totalVolume)} native units
+              ${money(totalVolume)} USD
             </span>
           </span>
         </div>
@@ -379,7 +409,7 @@ export default function TransactionsScreen() {
                   {[
                     "Transaction ID",
                     "Type",
-                    "Amount",
+                    "Amount (USD)",
                     "Asset",
                     "Status",
                     "Date",
@@ -426,13 +456,15 @@ export default function TransactionsScreen() {
           </div>
         )}
         {(transactionsQuery.data?.pagination ||
-          pendingDepositsQuery.data?.pagination) && (
+          pendingDepositsQuery.data?.pagination ||
+          pendingWithdrawalsQuery.data?.pagination) && (
           <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
             <p className="text-xs text-slate-500">
               Page {page} of{" "}
               {Math.max(
                 transactionsQuery.data?.pagination.totalPages ?? 1,
                 pendingDepositsQuery.data?.pagination.totalPages ?? 1,
+                pendingWithdrawalsQuery.data?.pagination.totalPages ?? 1,
               )}
             </p>
             <div className="flex gap-2">
@@ -446,7 +478,8 @@ export default function TransactionsScreen() {
               <button
                 disabled={
                   !transactionsQuery.data?.pagination.hasNextPage &&
-                  !pendingDepositsQuery.data?.pagination.hasNextPage
+                  !pendingDepositsQuery.data?.pagination.hasNextPage &&
+                  !pendingWithdrawalsQuery.data?.pagination.hasNextPage
                 }
                 onClick={() => setPage((current) => current + 1)}
                 className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"

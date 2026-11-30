@@ -27,28 +27,6 @@ const usdFormat = new Intl.NumberFormat("en-US", {
   currency: "USD",
   maximumFractionDigits: 2,
 });
-const assetAmountFormat = new Intl.NumberFormat("en-US", {
-  maximumSignificantDigits: 8,
-});
-const coinGeckoPriceUrl =
-  "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd";
-
-type MarketPrices = Record<Asset, number>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function readCoinPrice(data: unknown, coinId: string): number {
-  if (!isRecord(data) || !isRecord(data[coinId])) {
-    throw new Error(`The price for ${coinId} was not returned.`);
-  }
-  const usd = data[coinId].usd;
-  if (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0) {
-    throw new Error(`The USD price for ${coinId} is invalid.`);
-  }
-  return usd;
-}
 
 const userLabel = (user: AdminUser) => `${user.fullName} · ${user.email}`;
 
@@ -359,77 +337,25 @@ export default function CreateInvestmentModal({
   const [targetId, setTargetId] = useState("");
   const [asset, setAsset] = useState<Asset>("BTC");
   const [amount, setAmount] = useState("");
-  const [marketPrices, setMarketPrices] = useState<MarketPrices | null>(null);
-  const [priceError, setPriceError] = useState("");
-  const [isLoadingPrices, setIsLoadingPrices] = useState(true);
 
   const plans = useInvestmentPlans(1);
   const create = useAdminCreateInvestment();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadMarketPrices() {
-      try {
-        const response = await fetch(coinGeckoPriceUrl, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`Price service returned HTTP ${response.status}.`);
-        }
-        const data: unknown = await response.json();
-        setMarketPrices({
-          BTC: readCoinPrice(data, "bitcoin"),
-          ETH: readCoinPrice(data, "ethereum"),
-          USDT: readCoinPrice(data, "tether"),
-        });
-        setPriceError("");
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setPriceError(
-          error instanceof Error
-            ? error.message
-            : "Current market prices could not be loaded.",
-        );
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingPrices(false);
-      }
-    }
-    void loadMarketPrices();
-    return () => controller.abort();
-  }, []);
-
   const planOptions = (plans.data?.data ?? []).filter((plan) => plan.active);
   const selectedPlan = planOptions.find((plan) => plan._id === targetId);
 
-  // Funding wallets are limited to BTC, ETH and USDT. Use the ones the plan
-  // supports; if it lists none of them, allow all three.
+  // Keep the API's allocation asset selectable without tying it to a balance.
   const planAssets = (selectedPlan?.assets ?? []).map((a) => a.toUpperCase());
   const supportedWallets = WALLET_ASSETS.filter((a) => planAssets.includes(a));
   const assetChoices = supportedWallets.length ? supportedWallets : WALLET_ASSETS;
   const assetValue: Asset = assetChoices.includes(asset)
     ? asset
     : assetChoices[0];
-  const selectedAssetPrice = marketPrices?.[assetValue] ?? null;
-  const minimumUsd = selectedPlan ? selectedPlan.minUsdCents / 100 : null;
-  const maximumUsd = selectedPlan ? selectedPlan.maxUsdCents / 100 : null;
-  const minimumAsset =
-    minimumUsd !== null && selectedAssetPrice
-      ? minimumUsd / selectedAssetPrice
-      : null;
-  const maximumAsset =
-    maximumUsd !== null && selectedAssetPrice
-      ? maximumUsd / selectedAssetPrice
-      : null;
-  const amountUsdEstimate =
-    selectedAssetPrice && Number(amount) > 0
-      ? Number(amount) * selectedAssetPrice
-      : null;
   // Only ask for the asset when the plan leaves a real choice.
   const askAsset = Boolean(selectedPlan) && assetChoices.length > 1;
 
   const amountIsValid =
-    /^\d{1,12}(?:\.\d{1,18})?$/.test(amount) && Number(amount) > 0;
+    /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
   const canSubmit =
     Boolean(user) && Boolean(targetId) && amountIsValid && !create.isPending;
 
@@ -450,10 +376,10 @@ export default function CreateInvestmentModal({
         userId: user._id,
         targetId,
         asset: assetValue,
-        amount: amount.trim(),
+        amountUSD: amount.trim(),
       });
       onCreated(
-        `Investment created in ${cleanDisplayName(record.targetName)} for ${record.amount} ${record.asset}.`,
+        `Investment created in ${cleanDisplayName(record.targetName)} for ${usdFormat.format(Number(amount))} USD.`,
       );
       onClose();
     } catch {
@@ -530,21 +456,6 @@ export default function CreateInvestmentModal({
                 {usdFormat.format(selectedPlan.minUsdCents / 100)}–
                 {usdFormat.format(selectedPlan.maxUsdCents / 100)} USD.
               </p>
-              {selectedAssetPrice !== null &&
-              minimumAsset !== null &&
-              maximumAsset !== null ? (
-                <p>
-                  At {usdFormat.format(selectedAssetPrice)} per {assetValue}:{" "}
-                  {assetAmountFormat.format(minimumAsset)}–
-                  {assetAmountFormat.format(maximumAsset)} {assetValue}.
-                </p>
-              ) : (
-                <p>
-                  {isLoadingPrices
-                    ? `Loading ${assetValue}/USD quote…`
-                    : `The ${assetValue}/USD estimate is unavailable; the USD plan range still applies.`}
-                </p>
-              )}
               {selectedPlan.assets.length > 0 && (
                 <p>Plan assets: {selectedPlan.assets.join(", ")}.</p>
               )}
@@ -576,30 +487,25 @@ export default function CreateInvestmentModal({
               />
             )}
             <label className="text-xs font-semibold text-slate-700">
-              {selectedPlan ? `Amount in ${assetValue}` : "Amount"}
+              Amount (USD)
               <input
                 required
+                type="number"
                 inputMode="decimal"
+                min="0.01"
+                step="0.01"
                 maxLength={31}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder="0.001"
+                placeholder="100.00"
                 aria-invalid={amount !== "" && !amountIsValid}
                 className={fieldClass}
               />
-              <span className="mt-1 block text-[10px] font-normal leading-4 text-slate-500">
-                {amountUsdEstimate !== null
-                  ? `≈ ${usdFormat.format(amountUsdEstimate)} USD at the current ${assetValue} price.`
-                  : priceError
-                    ? `USD estimate unavailable: ${priceError}`
-                    : "Enter an amount in the selected asset; its USD estimate will appear here."}
-              </span>
             </label>
           </div>
           {selectedPlan && !askAsset && (
             <p className="-mt-1 text-[11px] text-slate-500">
-              Taken from the user’s {assetValue} wallet, the only wallet this
-              plan supports.
+              The amount is taken from the user’s shared USD balance.
             </p>
           )}
 

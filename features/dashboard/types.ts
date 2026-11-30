@@ -1,13 +1,16 @@
-import type { Wallet } from "@/features/wallets/types";
 import type { Transaction } from "@/features/transactions/types";
 
 export interface UserDashboard {
   mode: "simulation";
-  wallets: Wallet[];
+  currency: "USD";
+  balance: string;
+  reserved: string;
+  invested: string;
   activeInvestments: number;
+  pendingInvestments: number;
   closedInvestments: number;
-  pendingDeposits: number;
-  pendingWithdrawals: number;
+  pendingDeposits: string;
+  pendingWithdrawals: string;
   recentTransactions: Transaction[];
 }
 

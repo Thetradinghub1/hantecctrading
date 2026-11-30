@@ -6,7 +6,7 @@ export type TransactionStatus = "Pending" | "Successful" | "Failed";
 export type Transaction = {
   id: string;
   type: TransactionType;
-  amount: number;
+  amountUsd: number | null;
   asset: string;
   status: TransactionStatus;
   createdAt: string;

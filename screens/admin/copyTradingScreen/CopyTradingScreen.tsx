@@ -16,7 +16,7 @@ export default function CopyTradingScreen() {
   const rows: AdminRow[] = (copies.data?.data ?? []).map((copy) => ({
     id: copy._id,
     name: cleanDisplayName(copy.targetName),
-    amount: Number(copy.amount),
+    amount: Number(copy.amountUSD),
     asset: copy.asset,
     date: new Date(copy.createdAt).toLocaleDateString(),
     status: displayStatus(copy.status),
@@ -33,7 +33,7 @@ export default function CopyTradingScreen() {
         { key: "detail", label: "User ID" },
         { key: "name", label: "Trader" },
         { key: "asset", label: "Asset" },
-        { key: "amount", label: "Native amount" },
+        { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Created" },
       ]}
       statuses={["Active", "Closed"]}

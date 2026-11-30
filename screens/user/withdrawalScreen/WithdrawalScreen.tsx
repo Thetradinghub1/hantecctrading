@@ -173,13 +173,7 @@ export default function WithdrawalScreen({
   }, [queryClient]);
 
   const live = useWithdrawalEvents(refreshWithdrawalData);
-  const balancesUsd = Object.fromEntries(
-    (wallets.data ?? []).map((wallet) => [
-      wallet.asset,
-      Number(wallet.availableUsdDemo),
-    ]),
-  );
-  const availableBalanceUsd = Number(balancesUsd.BTC ?? 0);
+  const availableBalanceUsd = Number(wallets.data?.balance);
   const submit = async (request: WithdrawalRequest) => {
     const withdrawal = await createWithdrawal.mutateAsync({
       asset: request.asset,
@@ -210,7 +204,7 @@ export default function WithdrawalScreen({
           role="alert"
           className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
         >
-          Unable to load your wallet balances: {wallets.error.message}
+          Unable to load your shared USD balance: {wallets.error.message}
         </p>
       )}
       {withdrawalQuery.error && withdrawalId && (
@@ -251,7 +245,6 @@ export default function WithdrawalScreen({
             phone: user?.phoneNumber ?? "",
             ...config,
             availableBalanceUsd,
-            balancesUsd,
           }}
           onCancel={onCancel}
           onReset={clearWithdrawalUrl}
@@ -313,8 +306,8 @@ export default function WithdrawalScreen({
                 <div className="flex items-center gap-3 sm:text-right">
                   <span className="text-sm font-semibold text-slate-800">
                     {withdrawal.amountUSD
-                      ? `$${Number(withdrawal.amountUSD).toFixed(2)}`
-                      : `${withdrawal.amount} ${withdrawal.asset}`}
+                      ? `$${Number(withdrawal.amountUSD).toFixed(2)} USD`
+                      : "USD amount unavailable"}
                   </span>
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${

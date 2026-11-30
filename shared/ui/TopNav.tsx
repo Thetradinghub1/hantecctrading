@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronDown, Menu, LogOut, UserRound, Wallet } from "lucide-react";
+import { Menu, LogOut, UserRound, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/features/auth/store";
 import { useLogout } from "@/features/auth/hooks";
-import { useUserDashboard } from "@/features/dashboard/hooks";
+import { useWallets } from "@/features/wallets/hooks";
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -19,28 +18,10 @@ interface TopNavProps {
 
 export default function TopNav({ onMenuClick }: TopNavProps) {
   const router = useRouter();
-  const [showAssetBalances, setShowAssetBalances] = useState(false);
-  const assetBalancesRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((state) => state.user);
-  const dashboard = useUserDashboard();
-  const wallets = dashboard.data?.wallets ?? [];
-  const walletBalance = wallets.reduce(
-    (total, wallet) => total + (Number(wallet.availableUsdDemo) || 0),
-    0,
-  );
+  const wallets = useWallets();
+  const walletBalance = Number(wallets.data?.balance);
   const logout = useLogout();
-
-  useEffect(() => {
-    if (!showAssetBalances) return;
-    function closeOnOutsideClick(event: PointerEvent) {
-      if (!assetBalancesRef.current?.contains(event.target as Node)) {
-        setShowAssetBalances(false);
-      }
-    }
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    return () =>
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [showAssetBalances]);
 
   async function signOut() {
     try {
@@ -63,83 +44,24 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
           <Menu size={19} />
         </button>
 
-        <div ref={assetBalancesRef} className="relative min-w-0">
-          <button
-            type="button"
-            aria-expanded={showAssetBalances}
-            aria-controls="topnav-asset-balances"
-            aria-label="Toggle individual asset balances"
-            onClick={() => setShowAssetBalances((visible) => !visible)}
-            className="flex min-w-0 items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-2 py-1.5 text-left transition hover:bg-blue-50 sm:gap-2.5 sm:px-3"
-          >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-[#0645F5] shadow-sm">
-              <Wallet size={15} />
+        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-2 py-1.5 sm:gap-2.5 sm:px-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-[#0645F5] shadow-sm">
+            <Wallet size={15} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-[9px] sm:tracking-[0.12em]">
+              Shared USD balance
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[8px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-[9px] sm:tracking-[0.12em]">
-                Total balance
-              </span>
-              <span className="block text-xs font-bold tabular-nums text-slate-900">
-                {dashboard.isPending
-                  ? "Loading…"
-                  : dashboard.error
-                    ? "—"
-                    : currency.format(walletBalance)}
-              </span>
+            <span className="block text-xs font-bold tabular-nums text-slate-900">
+              {wallets.isPending
+                ? "Loading…"
+                : wallets.error
+                  ? "—"
+                  : Number.isFinite(walletBalance)
+                    ? currency.format(walletBalance)
+                    : "—"}
             </span>
-            <ChevronDown
-              size={14}
-              className={`shrink-0 text-slate-500 transition-transform ${
-                showAssetBalances ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          {showAssetBalances && (
-            <div
-              id="topnav-asset-balances"
-              className="absolute left-0 top-full z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
-            >
-              <p className="mb-2 text-xs font-semibold text-slate-900">
-                Balances by asset
-              </p>
-              {dashboard.isPending ? (
-                <p className="py-2 text-xs text-slate-500">
-                  Loading balances…
-                </p>
-              ) : dashboard.error ? (
-                <p role="alert" className="py-2 text-xs text-rose-600">
-                  Could not load balances.
-                </p>
-              ) : wallets.length ? (
-                <ul className="divide-y divide-slate-100">
-                  {wallets.map((wallet) => (
-                    <li
-                      key={wallet.asset}
-                      className="flex items-center justify-between gap-3 py-2 first:pt-1 last:pb-1"
-                    >
-                      <span className="text-xs font-semibold text-slate-700">
-                        {wallet.asset}
-                      </span>
-                      <span className="text-right">
-                        <span className="block text-xs font-medium tabular-nums text-slate-900">
-                          {wallet.available} {wallet.asset}
-                        </span>
-                        <span className="block text-[10px] tabular-nums text-slate-500">
-                          {currency.format(
-                            Number(wallet.availableUsdDemo) || 0,
-                          )}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-2 text-xs text-slate-500">
-                  No asset balances available.
-                </p>
-              )}
-            </div>
-          )}
+          </span>
         </div>
       </div>
 

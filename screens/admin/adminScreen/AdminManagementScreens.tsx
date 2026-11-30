@@ -34,6 +34,12 @@ const compactNumber = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const metrics = [
   {
@@ -292,14 +298,21 @@ export function AdminDashboardScreen() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px] text-left">
               <thead className="bg-slate-50 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                <tr><th className="px-5 py-3">Activity</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">Asset / amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Date</th></tr>
+                <tr><th className="px-5 py-3">Activity</th><th className="px-5 py-3">Account</th><th className="px-5 py-3">Asset / amount (USD)</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Date</th></tr>
               </thead>
               <tbody>
                 {activity.slice(0, 5).map((item) => (
                   <tr key={item._id} className="border-t border-slate-100 text-xs text-slate-700">
                     <td className="px-5 py-3.5 font-semibold capitalize text-slate-900">{cleanDisplayName(item.kind)}</td>
                     <td className="px-5 py-3.5 font-mono text-[10px]">{item.userId.slice(0, 8)}…</td>
-                    <td className="px-5 py-3.5 font-semibold">{item.amount} {item.asset}</td>
+                    <td className="px-5 py-3.5">
+                      <span className="font-bold text-slate-900">
+                        {Number.isFinite(Number(item.amountUSD))
+                          ? usdFormat.format(Number(item.amountUSD))
+                          : "USD amount unavailable"}
+                      </span>{" "}
+                      · {item.asset}
+                    </td>
                     <td className="px-5 py-3.5"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold capitalize text-emerald-700">{item.status}</span></td>
                     <td className="whitespace-nowrap px-5 py-3.5 text-slate-500">{dateLabel(item.createdAt)}</td>
                   </tr>

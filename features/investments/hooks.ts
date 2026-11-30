@@ -70,7 +70,7 @@ export function useCloseInvestment() {
 }
 
 // Admin creates an investment on behalf of a user. Requires the backend to
-// expose POST /api/v1/admin/investments with { userId, targetId, asset, amount }.
+// expose POST /api/v1/admin/investments with { userId, targetId, asset, amountUSD }.
 export function useAdminCreateInvestment() {
   const qc = useQueryClient();
   return useMutation({

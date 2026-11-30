@@ -84,8 +84,10 @@ export default function TransactionRow({ transaction }: Props) {
       </td>
 
       <td className="px-5 py-4">
-        <p className="text-sm font-semibold tabular-nums text-slate-900">
-          {money(transaction.amount)} {transaction.asset}
+        <p className="text-sm font-bold tabular-nums text-slate-900">
+          {transaction.amountUsd === null
+            ? "USD amount unavailable"
+            : `$${money(transaction.amountUsd)} USD`}
         </p>
       </td>
 
