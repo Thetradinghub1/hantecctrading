@@ -295,6 +295,23 @@ function RatesTable({
   );
 }
 
+function transferStatusClass(status: string) {
+  switch (status.toLowerCase()) {
+    case "pending":
+      return "bg-amber-50 text-amber-700";
+    case "approved":
+    case "completed":
+    case "success":
+    case "successful":
+      return "bg-emerald-50 text-emerald-700";
+    case "rejected":
+    case "failed":
+      return "bg-rose-50 text-rose-700";
+    default:
+      return "bg-slate-100 text-slate-600";
+  }
+}
+
 function TransferTable({
   transfers,
   loading,
@@ -332,7 +349,9 @@ function TransferTable({
             <p className="text-xs font-bold tabular-nums text-slate-900">
               {formatAmount(transfer.amountUSD)}
             </p>
-            <p className="mt-1 text-[9px] capitalize text-slate-500">
+            <p
+              className={`mt-1 inline-flex rounded-full px-2 py-1 text-[9px] font-semibold capitalize ${transferStatusClass(transfer.status)}`}
+            >
               {transfer.status}
             </p>
           </div>

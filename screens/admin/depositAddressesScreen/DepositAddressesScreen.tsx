@@ -11,6 +11,8 @@
     const addresses = useAdminDepositAddresses();
     const update = useUpdateDepositAddress();
     const [labels, setLabels] = useState<Record<string, string>>({});
+    console.log(addresses.data, "wdnkwndwjdjwn")
+    
     async function save(
       asset: string,
       active: boolean,

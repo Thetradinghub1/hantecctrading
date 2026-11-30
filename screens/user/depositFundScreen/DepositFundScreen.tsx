@@ -41,6 +41,7 @@ export default function DepositFundScreen() {
   const assets = useDepositAssets();
   const createDeposit = useCreateDeposit();
   const depositQuery = useDeposit(depositId);
+
   const submitDeposit = useSubmitDeposit();
   const amountUsdIsValid =
     /^\d{1,12}(?:\.\d{1,2})?$/.test(amountUSD.trim()) &&

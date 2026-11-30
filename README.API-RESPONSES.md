@@ -1606,6 +1606,10 @@ Updated plan with `active: false`.
 
 Open investments use `status: active` and omit `closedAt`.
 
+### `DELETE /api/v1/admin/investments/{id}`
+
+Permanently deletes an investment. The frontend sends no request body; the response status and body are not specified in the supplied API contract.
+
 ### `POST /api/v1/admin/investments/{id}/close`
 
 **201 Created**

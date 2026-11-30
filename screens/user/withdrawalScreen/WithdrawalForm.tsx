@@ -39,7 +39,7 @@ const formatUsd = (value: number) =>
   });
 
 const gasFeeForAmount = (amountUsd: number) =>
-  (Math.floor(amountUsd / 1000) + 1) * 100;
+  Math.ceil(amountUsd / 1000) * 100;
 
 const assetNames: Record<WithdrawalAsset, string> = {
   BTC: "Bitcoin",

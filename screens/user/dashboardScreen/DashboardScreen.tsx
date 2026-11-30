@@ -73,7 +73,7 @@ function MarketStrip() {
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-[84px] animate-pulse rounded-xl border border-slate-200 bg-slate-100"
+              className="h-[96px] animate-pulse rounded-xl border border-slate-200 bg-slate-100"
             />
           ))}
         </div>
@@ -111,25 +111,27 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
         : "text-rose-600";
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+    <article className="rounded-xl border border-slate-200 bg-white px-3.5 py-5 shadow-sm">
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-mono text-xs font-bold text-slate-900">
           {ticker.symbol}
         </p>
         <p className="truncate text-[11px] text-slate-500">{ticker.name}</p>
       </div>
-      <p className="mt-2 text-lg font-bold tabular-nums text-slate-950">
-        {formatUsd(ticker.rate, "—")}
-      </p>
-      <p
-        className={`mt-0.5 flex items-center gap-1 text-xs font-semibold tabular-nums ${tone}`}
-      >
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-        {change === null
-          ? "—"
-          : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`}
-        <span className="sr-only"> over 24 hours</span>
-      </p>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p className="text-lg font-bold tabular-nums text-slate-950">
+          {formatUsd(ticker.rate, "—")}
+        </p>
+        <p
+          className={`flex items-center gap-1 text-xs font-semibold tabular-nums ${tone}`}
+        >
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          {change === null
+            ? "—"
+            : `${change > 0 ? "+" : ""}${change.toFixed(2)}%`}
+          <span className="sr-only"> over 24 hours</span>
+        </p>
+      </div>
     </article>
   );
 }
@@ -210,7 +212,7 @@ export default function DashboardScreen() {
               Welcome back{firstName ? `, ${firstName}` : ""}
             </h1>
             <p className="mt-3 text-xs text-blue-100/80">Available balance</p>
-            <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
               {balanceLabel}
             </p>
             <p className="mt-2 text-xs text-blue-100/70">
@@ -220,15 +222,15 @@ export default function DashboardScreen() {
 
           <nav
             aria-label="Account actions"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1 rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md"
           >
             {actions.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#0645F5] shadow-sm transition hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {label}
               </Link>
             ))}

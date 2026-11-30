@@ -69,6 +69,27 @@ export function useCloseInvestment() {
   });
 }
 
+export function useDeleteAdminInvestment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (
+        await api.delete<unknown>(
+          `/api/v1/admin/investments/${encodeURIComponent(id)}`,
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "investments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
+      qc.invalidateQueries({ queryKey: ["investments"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["wallets"] });
+      qc.invalidateQueries({ queryKey: ["admin", "transactions"] });
+      qc.invalidateQueries({ queryKey: ["admin", "audit-logs"] });
+    },
+  });
+}
+
 // Admin creates an investment on behalf of a user. Requires the backend to
 // expose POST /api/v1/admin/investments with { userId, targetId, asset, amountUSD }.
 export function useAdminCreateInvestment() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWithdrawalEvents } from "@/lib/useWithdrawalEvents";
 import WithdrawalForm from "./WithdrawalForm";
@@ -18,6 +18,13 @@ import type { Withdrawal } from "@/features/withdrawals/types";
 import { useWallets } from "@/features/wallets/hooks";
 import { useAuthStore } from "@/features/auth/store";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
+import PaymentConfirmation from "./PaymentConfirmation";
+
+const minimumWithdrawalUsd = 100;
+
+/* ------------------------------------------------------------------ */
+/* Withdrawal Screen                                                   */
+/* ------------------------------------------------------------------ */
 
 type Props = {
   config?: Partial<WithdrawalConfig>;
@@ -60,6 +67,15 @@ export default function WithdrawalScreen({
     null,
   );
   const [draftRestoreError, setDraftRestoreError] = useState("");
+
+  // Modal State
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [pendingRequest, setPendingRequest] = useState<WithdrawalRequest | null>(null);
+
+  // Promise Refs to handle pausing the form submission until payment is confirmed
+  const paymentResolverRef = useRef<((w: Withdrawal) => void) | null>(null);
+  const paymentRejecterRef = useRef<((e: unknown) => void) | null>(null);
+
   const createWithdrawal = useCreateWithdrawal();
   const wallets = useWallets();
   const withdrawalHistory = useWithdrawals({ page: 1 });
@@ -70,6 +86,8 @@ export default function WithdrawalScreen({
     (Boolean(withdrawalId) &&
       withdrawalQuery.isPending &&
       !withdrawalQuery.data);
+
+  /* -------------------------------- URL sync -------------------------------- */
 
   useEffect(() => {
     function syncWithdrawalFromUrl() {
@@ -141,6 +159,12 @@ export default function WithdrawalScreen({
   }
 
   function persistReviewDraft(request: WithdrawalRequest) {
+    if (request.amountUsd < minimumWithdrawalUsd) {
+      setDraftRestoreError(
+        `The minimum withdrawal amount is $${minimumWithdrawalUsd.toLocaleString()}.`,
+      );
+      return;
+    }
     window.sessionStorage.setItem(
       withdrawalDraftStorageKey,
       JSON.stringify(request),
@@ -166,6 +190,8 @@ export default function WithdrawalScreen({
     updateWithdrawalUrl(null, undefined, true);
   }
 
+  /* ------------------------------ Data refresh ------------------------------ */
+
   const refreshWithdrawalData = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
     void queryClient.invalidateQueries({ queryKey: ["wallets"] });
@@ -174,62 +200,103 @@ export default function WithdrawalScreen({
 
   const live = useWithdrawalEvents(refreshWithdrawalData);
   const availableBalanceUsd = Number(wallets.data?.balance);
-  const submit = async (request: WithdrawalRequest) => {
-    const withdrawal = await createWithdrawal.mutateAsync({
-      asset: request.asset,
-      amountUSD: request.amountUsd.toFixed(2),
-      fullName: request.fullName,
-      phoneNumber: request.phone,
-      network: request.network as
-        "Bitcoin Native" | "Ethereum (ERC20)" | "TRON (TRC20)",
-      destination: request.payoutAddress,
+
+  /* --------------------------- Submit flow --------------------------- */
+
+  // 1. User clicks "Confirm" on the Review screen
+  const submit = (request: WithdrawalRequest): Promise<Withdrawal> => {
+    if (request.amountUsd < minimumWithdrawalUsd) {
+      return Promise.reject(
+        new Error(`The minimum withdrawal amount is $${minimumWithdrawalUsd.toLocaleString()}.`)
+      );
+    }
+
+    // Open the payment modal instead of submitting immediately
+    setPendingRequest(request);
+    setIsPaymentModalOpen(true);
+
+    // Return a promise that waits for the modal confirmation
+    return new Promise<Withdrawal>((resolve, reject) => {
+      paymentResolverRef.current = resolve;
+      paymentRejecterRef.current = reject;
     });
-    onSubmit?.(request);
-    return withdrawal;
   };
+
+  // 2. User clicks "I have paid" inside the Modal
+  const confirmPayment = async () => {
+    if (!pendingRequest) return;
+    const request = pendingRequest;
+
+    try {
+      const withdrawal = await createWithdrawal.mutateAsync({
+        asset: request.asset,
+        amountUSD: request.amountUsd.toFixed(2),
+        fullName: request.fullName,
+        phoneNumber: request.phone,
+        network: request.network as
+          | "Bitcoin Native"
+          | "Ethereum (ERC20)"
+          | "TRON (TRC20)",
+        destination: request.payoutAddress,
+      });
+
+      onSubmit?.(request);
+      persistWithdrawal(withdrawal);
+
+      // Resolve the promise so the form shows the success screen
+      paymentResolverRef.current?.(withdrawal);
+      setIsPaymentModalOpen(false);
+      setPendingRequest(null);
+    } catch (error) {
+      // Reject so the form shows an error if the API fails
+      paymentRejecterRef.current?.(error);
+      setIsPaymentModalOpen(false);
+      setPendingRequest(null);
+    }
+  };
+
+  // 3. User clicks "Cancel" inside the Modal
+  const cancelPayment = () => {
+    if (createWithdrawal.isPending) return;
+    paymentRejecterRef.current?.(new Error("Withdrawal cancelled by user."));
+    setIsPaymentModalOpen(false);
+    setPendingRequest(null);
+  };
+
   const persistWithdrawal = (withdrawal: Withdrawal) => {
     clearWithdrawalDraft();
     queryClient.setQueryData(["withdrawals", withdrawal._id], withdrawal);
     updateWithdrawalUrl(withdrawal._id, "confirmation", true);
   };
+
   const clearWithdrawalUrl = () => {
     clearWithdrawalDraft();
     updateWithdrawalUrl(null, undefined, true);
   };
 
+  /* -------------------------------- Render --------------------------------- */
+
   return (
     <main className="w-full">
       {wallets.error && (
-        <p
-          role="alert"
-          className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-        >
+        <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
           Unable to load your shared USD balance: {wallets.error.message}
         </p>
       )}
       {withdrawalQuery.error && withdrawalId && (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-        >
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
           <span>{withdrawalQuery.error.message}</span>
-          <button
-            type="button"
-            onClick={clearWithdrawalUrl}
-            className="font-semibold underline"
-          >
+          <button type="button" onClick={clearWithdrawalUrl} className="font-semibold underline">
             Start a new withdrawal
           </button>
         </div>
       )}
       {draftRestoreError && (
-        <p
-          role="alert"
-          className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-        >
+        <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
           {draftRestoreError}
         </p>
       )}
+
       {isRestoringWithdrawal ? (
         <LoadingIndicator label="Restoring your withdrawal request…" />
       ) : (
@@ -255,71 +322,49 @@ export default function WithdrawalScreen({
         />
       )}
 
+      {/* The Payment Modal */}
+      <PaymentConfirmation
+        isOpen={isPaymentModalOpen}
+        selectedAsset={pendingRequest?.asset ?? "BTC"} // <-- Pass the selected asset here
+        onConfirm={confirmPayment}
+        onClose={cancelPayment}
+        withdrawalAmountUsd={pendingRequest?.amountUsd ?? 0}
+        isSubmitting={createWithdrawal.isPending}
+      />
+
       <section className="mt-8 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Withdrawal history
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Your latest withdrawal requests and their current status.
-            </p>
+            <h2 className="text-base font-semibold text-slate-900">Withdrawal history</h2>
+            <p className="mt-1 text-xs text-slate-500">Your latest withdrawal requests and their current status.</p>
           </div>
-          <span
-            role="status"
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              live
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-amber-50 text-amber-700"
-            }`}
-          >
+          <span role="status" className={`rounded-full px-3 py-1 text-xs font-medium ${live ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
             {live ? "Live updates connected" : "Reconnecting…"}
           </span>
         </div>
 
         {withdrawalHistory.isLoading ? (
-          <p className="mt-5 text-sm text-slate-500">
-            Loading withdrawal history…
-          </p>
+          <p className="mt-5 text-sm text-slate-500">Loading withdrawal history…</p>
         ) : withdrawalHistory.error ? (
-          <p role="alert" className="mt-5 text-sm text-rose-600">
-            {withdrawalHistory.error.message}
-          </p>
+          <p role="alert" className="mt-5 text-sm text-rose-600">{withdrawalHistory.error.message}</p>
         ) : withdrawalHistory.data?.data.length ? (
           <div className="mt-5 divide-y divide-slate-100">
             {withdrawalHistory.data.data.map((withdrawal) => (
-              <div
-                key={withdrawal._id}
-                className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
+              <div key={withdrawal._id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-slate-800">
-                    {withdrawal.asset} withdrawal
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {withdrawal.network} · {withdrawal.destination}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {new Date(withdrawal.createdAt).toLocaleString()}
-                  </p>
+                  <p className="text-sm font-semibold text-slate-800">{withdrawal.asset} withdrawal</p>
+                  <p className="mt-1 text-xs text-slate-500">{withdrawal.network} · {withdrawal.destination}</p>
+                  <p className="mt-1 text-xs text-slate-400">{new Date(withdrawal.createdAt).toLocaleString()}</p>
                 </div>
                 <div className="flex items-center gap-3 sm:text-right">
                   <span className="text-sm font-semibold text-slate-800">
-                    {withdrawal.amountUSD
-                      ? `$${Number(withdrawal.amountUSD).toFixed(2)} USD`
-                      : "USD amount unavailable"}
+                    {withdrawal.amountUSD ? `$${Number(withdrawal.amountUSD).toFixed(2)} USD` : "USD amount unavailable"}
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                      withdrawal.status === "completed"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : withdrawal.status === "rejected"
-                          ? "bg-rose-50 text-rose-700"
-                          : withdrawal.status === "approved"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${withdrawal.status === "completed" ? "bg-emerald-50 text-emerald-700"
+                    : withdrawal.status === "rejected" ? "bg-rose-50 text-rose-700"
+                      : withdrawal.status === "approved" ? "bg-blue-50 text-blue-700"
+                        : "bg-amber-50 text-amber-700"
+                    }`}>
                     {withdrawal.status}
                   </span>
                 </div>
@@ -327,9 +372,7 @@ export default function WithdrawalScreen({
             ))}
           </div>
         ) : (
-          <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-            You have no withdrawal requests yet.
-          </p>
+          <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">You have no withdrawal requests yet.</p>
         )}
       </section>
     </main>
