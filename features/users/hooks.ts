@@ -11,7 +11,10 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: async (input: UpdateProfileInput) =>
       (await api.patch("/api/v1/users/me", input)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: authKeys.me }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: authKeys.me });
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
   });
 }
 export function useAdminUsers(

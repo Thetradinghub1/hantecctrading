@@ -5,11 +5,12 @@ import { AlertTriangle, LoaderCircle, X } from "lucide-react";
 import AdminResourceTable from "../shared/AdminResourceTable";
 import {
   useAdminUsers,
-  useChangeUserStatus,
   useDeleteAdminUser,
+  useUpdateProfile,
 } from "@/features/users/hooks";
 import { displayStatus } from "../adminScreen/adminData";
 import type { AdminRow } from "../adminScreen/adminData";
+import { useAuthStore } from "@/features/auth/store";
 
 export default function UsersScreen() {
   const [page, setPage] = useState(1);
@@ -17,9 +18,12 @@ export default function UsersScreen() {
     id: string;
     name: string;
   } | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ fullName: "", phoneNumber: "" });
   const users = useAdminUsers({ page });
-  const changeStatus = useChangeUserStatus();
   const deleteUser = useDeleteAdminUser();
+  const updateUser = useUpdateProfile();
+  const currentUser = useAuthStore((state) => state.user);
   const rows: AdminRow[] = (users.data?.data ?? []).map((user) => ({
     id: user._id,
     name: user.fullName,
@@ -33,7 +37,7 @@ export default function UsersScreen() {
     <>
       <AdminResourceTable
         title="Users"
-        description="Manage account status. Pending accounts must finish confirmation before they can be suspended."
+        description="Review user accounts and manage account records."
         resource="users"
         rows={rows}
         columns={[
@@ -46,18 +50,24 @@ export default function UsersScreen() {
         statuses={["Pending", "Active", "Suspended"]}
         types={["user", "admin"]}
         loading={users.isPending}
-        error={users.error?.message ?? changeStatus.error?.message}
-        actionsDisabled={changeStatus.isPending || deleteUser.isPending}
-        actionLabel={(row) => {
-          if (row.status === "Pending") return null;
-          return row.status === "Suspended" ? "Activate" : "Suspend";
-        }}
-        onAction={(row) =>
-          changeStatus.mutate({
-            id: row.id,
-            status: row.status === "Suspended" ? "active" : "suspended",
-          })
+        error={
+          users.error?.message ??
+          deleteUser.error?.message ??
+          updateUser.error?.message
         }
+        actionsDisabled={deleteUser.isPending || updateUser.isPending}
+        deleteBeforeEdit
+        editActionLabel={() => "Edit profile"}
+        editAction={() => {
+          if (!currentUser) return;
+          updateUser.reset();
+          setEditForm({
+            fullName: currentUser.fullName,
+            phoneNumber: currentUser.phoneNumber ?? "",
+          });
+          setEditOpen(true);
+        }}
+        deleteActionLabel={(row) => (row.type === "admin" ? null : "Delete")}
         deleteAction={(row) => {
           deleteUser.reset();
           setDeletingUser({ id: row.id, name: row.name ?? "this user" });
@@ -159,6 +169,128 @@ export default function UsersScreen() {
           </div>,
           document.body,
         )}
+      {editOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !updateUser.isPending) {
+                  setEditOpen(false);
+                  updateUser.reset();
+                }
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="edit-user-title"
+                className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              >
+                <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
+                  <div>
+                    <h2
+                      id="edit-user-title"
+                      className="text-base font-semibold text-slate-900"
+                    >
+                      Edit signed-in profile
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      This updates your account, regardless of which row opened
+                      the dialog.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close edit user dialog"
+                    disabled={updateUser.isPending}
+                    onClick={() => {
+                      setEditOpen(false);
+                      updateUser.reset();
+                    }}
+                    className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <form
+                  className="grid gap-3 p-4"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    try {
+                      await updateUser.mutateAsync({
+                        fullName: editForm.fullName.trim(),
+                        phoneNumber: editForm.phoneNumber.trim(),
+                      });
+                      setEditOpen(false);
+                    } catch {
+                      // Keep the dialog open and show the API error.
+                    }
+                  }}
+                >
+                  <label className="text-xs font-semibold text-slate-700">
+                    Full name
+                    <input
+                      required
+                      maxLength={120}
+                      value={editForm.fullName}
+                      onChange={(event) =>
+                        setEditForm({ ...editForm, fullName: event.target.value })
+                      }
+                      className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Phone number
+                    <input
+                      type="tel"
+                      maxLength={30}
+                      value={editForm.phoneNumber}
+                      onChange={(event) =>
+                        setEditForm({
+                          ...editForm,
+                          phoneNumber: event.target.value,
+                        })
+                      }
+                      className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  {updateUser.error && (
+                    <p
+                      role="alert"
+                      className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
+                    >
+                      {updateUser.error.message}
+                    </p>
+                  )}
+                  <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      disabled={updateUser.isPending}
+                      onClick={() => {
+                        setEditOpen(false);
+                        updateUser.reset();
+                      }}
+                      className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={updateUser.isPending}
+                      className="inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {updateUser.isPending && (
+                        <LoaderCircle size={13} className="animate-spin" />
+                      )}
+                      {updateUser.isPending ? "Saving…" : "Save changes"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>,
+            document.body,
+          )}
     </>
   );
 }

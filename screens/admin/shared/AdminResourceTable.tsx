@@ -24,8 +24,10 @@ type Props = {
   actionLabel?: (row: AdminRow) => string | null;
   onAction?: (row: AdminRow) => void;
   editAction?: (row: AdminRow) => void;
+  editActionLabel?: (row: AdminRow) => string | null;
   deleteAction?: (row: AdminRow) => void;
   deleteActionLabel?: (row: AdminRow) => string | null;
+  deleteBeforeEdit?: boolean;
   secondaryActionLabel?: (row: AdminRow) => string | null;
   onSecondaryAction?: (row: AdminRow) => void;
   actionsDisabled?: boolean;
@@ -48,8 +50,10 @@ export default function AdminResourceTable({
   actionLabel,
   onAction,
   editAction,
+  editActionLabel,
   deleteAction,
   deleteActionLabel,
+  deleteBeforeEdit = false,
   secondaryActionLabel,
   onSecondaryAction,
   actionsDisabled = false,
@@ -76,6 +80,27 @@ export default function AdminResourceTable({
       );
     });
   }, [rows, search, status, type]);
+
+  function renderDeleteButton(row: AdminRow) {
+    if (!deleteAction || (deleteActionLabel && !deleteActionLabel(row))) {
+      return null;
+    }
+    return (
+      <button
+        type="button"
+        disabled={actionsDisabled}
+        onClick={(event) => {
+          event.stopPropagation();
+          deleteAction(row);
+        }}
+        aria-label={`${deleteActionLabel?.(row) ?? "Delete"} ${row.name ?? resource}`}
+        title={deleteActionLabel?.(row) ?? "Delete"}
+        className="rounded-md border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+      >
+        <Trash2 size={14} aria-hidden="true" />
+      </button>
+    );
+  }
 
   return (
     <section className="space-y-5">
@@ -220,34 +245,21 @@ export default function AdminResourceTable({
                           {actionLabel(row)}
                         </button>
                       )}
-                      {editAction && (
+                      {deleteBeforeEdit && renderDeleteButton(row)}
+                      {editAction &&
+                        (!editActionLabel || editActionLabel(row)) && (
                         <button
                           type="button"
                           disabled={actionsDisabled}
                           onClick={() => editAction(row)}
-                          aria-label={`Edit ${row.name ?? resource}`}
-                          title="Edit"
+                          aria-label={`${editActionLabel?.(row) ?? "Edit"} ${row.name ?? resource}`}
+                          title={editActionLabel?.(row) ?? "Edit"}
                           className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
                         >
                           <Pencil size={14} aria-hidden="true" />
                         </button>
-                      )}
-                      {deleteAction &&
-                        (!deleteActionLabel || deleteActionLabel(row)) && (
-                        <button
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            deleteAction(row);
-                          }}
-                          aria-label={`${deleteActionLabel?.(row) ?? "Delete"} ${row.name ?? resource}`}
-                          title={deleteActionLabel?.(row) ?? "Delete"}
-                          className="rounded-md border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </button>
                         )}
+                      {!deleteBeforeEdit && renderDeleteButton(row)}
                       {secondaryActionLabel?.(row) && (
                         <button
                           type="button"

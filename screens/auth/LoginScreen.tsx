@@ -4,9 +4,8 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useConfirmRegistration, useLogin, useMe } from "@/features/auth/hooks";
+import { useLogin, useMe } from "@/features/auth/hooks";
 import { destinationForUser } from "@/features/auth/utils";
-import type { ConfirmInput } from "@/features/auth/types";
 import {
   Eye,
   EyeOff,
@@ -22,44 +21,32 @@ import {
 export default function LoginScreen() {
   const router = useRouter();
   const login = useLogin();
-  const confirm = useConfirmRegistration();
   const { refetch: fetchUser } = useMe({ enabled: false });
   const [form, setForm] = useState({ email: "", password: "" });
-  const [answers, setAnswers] = useState<Record<number, string>>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [flowError, setFlowError] = useState("");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFlowError("");
     try {
       const result = await login.mutateAsync(form);
-      if (result.challenge) return;
+      if (result.challenge) {
+        setFlowError(
+          "This account requires additional verification. Please contact support.",
+        );
+        return;
+      }
       const user = result.user ?? (await fetchUser()).data;
       if (!user)
         throw new Error(
           "Signed in, but the account profile could not be loaded.",
         );
       router.replace(destinationForUser(user));
-    } catch {
-      /* Mutation error is rendered below. */
-    }
-  };
-
-  const handleConfirm = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const challenge = login.data?.challenge;
-    if (!challenge) return;
-    const input: ConfirmInput = {
-      challengeToken: challenge.challengeToken,
-      answers: challenge.positions.map((position) => ({
-        position,
-        word: (answers[position] ?? "").trim(),
-      })),
-    };
-    try {
-      const result = await confirm.mutateAsync(input);
-      if (result.user) router.replace(destinationForUser(result.user));
-    } catch {
-      // Challenge errors are rendered below.
+    } catch (error) {
+      setFlowError(
+        error instanceof Error ? error.message : "Unable to sign in.",
+      );
     }
   };
 
@@ -170,50 +157,17 @@ export default function LoginScreen() {
             </div>
 
             <form
-              onSubmit={login.data?.challenge ? handleConfirm : handleSubmit}
+              onSubmit={handleSubmit}
               className="space-y-3.5"
             >
-              {login.error && (
+              {(flowError || login.error) && (
                 <p
                   role="alert"
                   className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
                 >
-                  {login.error.message}
+                  {flowError || login.error?.message}
                 </p>
               )}
-              {login.data?.challenge ? (
-                <>
-                  <p className="text-sm text-slate-600">
-                    Verify your recovery phrase by entering the three words at
-                    the positions requested below.
-                  </p>
-                  {login.data.challenge.positions.map((position) => (
-                    <label
-                      key={position}
-                      className="block text-xs font-medium text-slate-700"
-                    >
-                      Recovery word #{position}
-                      <input
-                        required
-                        value={answers[position] ?? ""}
-                        onChange={(event) =>
-                          setAnswers((current) => ({
-                            ...current,
-                            [position]: event.target.value,
-                          }))
-                        }
-                        className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                      />
-                    </label>
-                  ))}
-                  {confirm.error && (
-                    <p role="alert" className="text-sm text-rose-700">
-                      {confirm.error.message}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <>
                   <div>
                     <label htmlFor="email" className="sr-only">
                       Email address
@@ -284,22 +238,14 @@ export default function LoginScreen() {
                       </button>
                     </div>
                   </div>
-                </>
-              )}
 
               <button
                 type="submit"
-                disabled={login.isPending || confirm.isPending}
+                disabled={login.isPending}
                 className="group mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 text-sm font-bold text-white shadow-[0_6px_22px_rgba(249,115,22,0.2)] transition hover:from-blue-500 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-[#FFFFFF] disabled:opacity-60"
               >
-                {login.isPending
-                  ? "Signing in…"
-                  : confirm.isPending
-                    ? "Confirming…"
-                    : login.data?.challenge
-                      ? "Confirm recovery words"
-                      : "Continue"}
-                {(login.isPending || confirm.isPending) && (
+                {login.isPending ? "Signing in…" : "Continue"}
+                {login.isPending && (
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                 )}
               </button>

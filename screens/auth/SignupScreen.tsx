@@ -3,9 +3,13 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useConfirmRegistration, useMe, useRegister } from "@/features/auth/hooks";
+import {
+  useConfirmRegistration,
+  useMe,
+  useRegister,
+} from "@/features/auth/hooks";
 import type { RecoveryChallenge } from "@/features/auth/types";
-import { homeForRole } from "@/features/auth/utils";
+import { destinationForUser } from "@/features/auth/utils";
 import {
   ArrowRight,
   Check,
@@ -26,8 +30,11 @@ export default function SignupScreen() {
   const router = useRouter();
   const register = useRegister();
   const confirm = useConfirmRegistration();
-  const me = useMe();
-  const [savedChallenge, setSavedChallenge] = useState<RecoveryChallenge | null>(null);
+  const { data: currentUser, refetch: fetchUser } = useMe({
+    enabled: false,
+  });
+  const [savedChallenge, setSavedChallenge] =
+    useState<RecoveryChallenge | null>(null);
   const [isRestoringSignup, setIsRestoringSignup] = useState(true);
   const submittedChallenge = useRef<string | null>(null);
   const [form, setForm] = useState({
@@ -38,11 +45,12 @@ export default function SignupScreen() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [flowError, setFlowError] = useState("");
   const [phraseCopied, setPhraseCopied] = useState(false);
   const [phraseCopyError, setPhraseCopyError] = useState("");
 
   async function copyIndexedRecoveryPhrase() {
-    const phrase = register.data?.challenge?.recoveryPhrase;
+    const phrase = register.data?.challenge?.recoveryPhrase ?? savedChallenge?.recoveryPhrase;
     if (!phrase) return;
     const indexedPhrase = phrase
       .map((word, index) => `${index + 1}. ${word}`)
@@ -53,10 +61,11 @@ export default function SignupScreen() {
       setPhraseCopyError("");
     } catch {
       setPhraseCopied(false);
-      setPhraseCopyError("Clipboard access failed. Select and copy the phrase manually.");
+      setPhraseCopyError(
+        "Clipboard access failed. Select and copy the phrase manually.",
+      );
     }
   }
-
   const passwordsMatch =
     form.confirmPassword.length > 0 && form.password === form.confirmPassword;
 
@@ -75,14 +84,18 @@ export default function SignupScreen() {
       });
       if (result.challenge) {
         setSavedChallenge(result.challenge);
-        sessionStorage.setItem("hantecc:pending-signup", JSON.stringify(result.challenge));
+        sessionStorage.setItem(
+          "hantecc:pending-signup",
+          JSON.stringify(result.challenge),
+        );
       }
     } catch {
-      /* Mutation error is rendered below. */
+      // The mutation error is shown in the form.
     }
   };
 
   useEffect(() => {
+    let restoredChallenge: RecoveryChallenge | null = null;
     try {
       const saved = sessionStorage.getItem("hantecc:pending-signup");
       if (saved) {
@@ -92,25 +105,26 @@ export default function SignupScreen() {
           Array.isArray(parsed.recoveryPhrase) &&
           Array.isArray(parsed.positions)
         ) {
-          setSavedChallenge(parsed);
+          restoredChallenge = parsed;
         } else {
           sessionStorage.removeItem("hantecc:pending-signup");
         }
       }
     } catch {
       sessionStorage.removeItem("hantecc:pending-signup");
-    } finally {
-      setIsRestoringSignup(false);
     }
+    const timer = window.setTimeout(() => {
+      if (restoredChallenge) setSavedChallenge(restoredChallenge);
+      setIsRestoringSignup(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const challenge = register.data?.challenge ?? savedChallenge;
+  const accountUser = confirm.data?.user ?? currentUser;
 
   useEffect(() => {
-    if (!challenge || submittedChallenge.current === challenge.challengeToken) return;
-    if (sessionStorage.getItem("hantecc:signup-confirmed") === challenge.challengeToken) return;
-    if (me.data) {
-      sessionStorage.setItem("hantecc:signup-confirmed", challenge.challengeToken);
+    if (!challenge || submittedChallenge.current === challenge.challengeToken) {
       return;
     }
     submittedChallenge.current = challenge.challengeToken;
@@ -121,15 +135,41 @@ export default function SignupScreen() {
         word: challenge.recoveryPhrase[position - 1] ?? "",
       })),
     });
-  }, [challenge, confirm, me.data]);
+  }, [challenge, confirm]);
 
   useEffect(() => {
-    if (challenge && confirm.data?.user) {
-      sessionStorage.setItem("hantecc:signup-confirmed", challenge.challengeToken);
+    if (!challenge || !confirm.isSuccess) return;
+    let active = true;
+    async function signInAfterConfirmation() {
+      try {
+        const user = confirm.data?.user ?? (await fetchUser()).data;
+        if (!active) return;
+        if (!user) {
+          setFlowError(
+            "Your account was created, but its signed-in profile could not be loaded. Please log in.",
+          );
+          return;
+        }
+        sessionStorage.removeItem("hantecc:pending-signup");
+        sessionStorage.removeItem("hantecc:signup-confirmed");
+        router.replace(destinationForUser(user));
+      } catch (error) {
+        if (active) {
+          setFlowError(
+            error instanceof Error
+              ? error.message
+              : "Your account was created, but automatic sign-in failed.",
+          );
+        }
+      }
     }
-  }, [challenge, confirm.data?.user]);
+    void signInAfterConfirmation();
+    return () => {
+      active = false;
+    };
+  }, [challenge, confirm.data?.user, confirm.isSuccess, fetchUser, router]);
 
-  const accountReady = Boolean(confirm.data?.user || me.data);
+  const accountReady = confirm.isSuccess && Boolean(accountUser);
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#FFFFFF] text-slate-700 lg:h-screen lg:min-h-0 lg:overflow-hidden">
@@ -232,6 +272,11 @@ export default function SignupScreen() {
               </p>
             ) : challenge ? (
               <div className="space-y-4">
+                {flowError && (
+                  <p role="alert" className="text-sm text-rose-700">
+                    {flowError}
+                  </p>
+                )}
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                   Save your recovery phrase somewhere private. It is the only
                   way to recover access to your account.
@@ -281,9 +326,11 @@ export default function SignupScreen() {
                       Your account is ready. Save your recovery phrase before leaving this page.
                     </p>
                     <Link
-                      href={homeForRole(
-                        confirm.data?.user?.role ?? me.data?.role ?? "user",
-                      )}
+                      href={
+                        accountUser
+                          ? destinationForUser(accountUser)
+                          : "/user/dashboard"
+                      }
                       onClick={() => {
                         sessionStorage.removeItem("hantecc:pending-signup");
                         sessionStorage.removeItem("hantecc:signup-confirmed");
@@ -306,12 +353,14 @@ export default function SignupScreen() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3.5">
-                {register.error && (
+                {(flowError || register.error || confirm.error) && (
                   <p
                     role="alert"
                     className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
                   >
-                    {register.error.message}
+                    {flowError ||
+                      register.error?.message ||
+                      confirm.error?.message}
                   </p>
                 )}
                 <div>
@@ -461,11 +510,15 @@ export default function SignupScreen() {
 
                 <button
                   type="submit"
-                  disabled={register.isPending}
+                  disabled={register.isPending || confirm.isPending}
                   className="group mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 text-sm font-bold text-white shadow-[0_6px_22px_rgba(249,115,22,0.2)] transition hover:from-blue-500 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-[#FFFFFF] disabled:opacity-60"
                 >
-                  {register.isPending ? "Creating account…" : "Continue"}
-                  {register.isPending && (
+                  {register.isPending
+                    ? "Creating account…"
+                    : confirm.isPending
+                      ? "Signing you in…"
+                      : "Continue"}
+                  {(register.isPending || confirm.isPending) && (
                     <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                   )}
                 </button>
