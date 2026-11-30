@@ -24,6 +24,7 @@ export default function UsersScreen() {
   const deleteUser = useDeleteAdminUser();
   const updateUser = useUpdateProfile();
   const currentUser = useAuthStore((state) => state.user);
+  const currentUserId = currentUser?._id ?? currentUser?.id;
   const rows: AdminRow[] = (users.data?.data ?? []).map((user) => ({
     id: user._id,
     name: user.fullName,
@@ -57,9 +58,11 @@ export default function UsersScreen() {
         }
         actionsDisabled={deleteUser.isPending || updateUser.isPending}
         deleteBeforeEdit
-        editActionLabel={() => "Edit profile"}
-        editAction={() => {
-          if (!currentUser) return;
+        editActionLabel={(row) =>
+          currentUserId && row.id === currentUserId ? "Edit profile" : null
+        }
+        editAction={(row) => {
+          if (!currentUser || !currentUserId || row.id !== currentUserId) return;
           updateUser.reset();
           setEditForm({
             fullName: currentUser.fullName,
@@ -193,12 +196,8 @@ export default function UsersScreen() {
                       id="edit-user-title"
                       className="text-base font-semibold text-slate-900"
                     >
-                      Edit signed-in profile
+                      Edit your profile
                     </h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                      This updates your account, regardless of which row opened
-                      the dialog.
-                    </p>
                   </div>
                   <button
                     type="button"

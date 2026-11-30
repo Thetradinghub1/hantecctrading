@@ -1,2 +1,2 @@
 import type { AdminRow } from "../adminScreen/adminData";
-export type TradesRecord = AdminRow;
+export type InvestmentRecord = AdminRow;

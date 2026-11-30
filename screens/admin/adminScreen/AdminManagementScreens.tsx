@@ -71,7 +71,7 @@ const metrics = [
   {
     key: "investments",
     label: "Investments",
-    href: "/admin/trades",
+    href: "/admin/investments",
     icon: ChartNoAxesCombined,
     color: "text-cyan-700 bg-cyan-50 border-cyan-100",
     gradient: "from-cyan-50/80",

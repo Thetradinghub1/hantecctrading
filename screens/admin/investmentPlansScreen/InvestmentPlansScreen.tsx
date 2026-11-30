@@ -477,20 +477,20 @@ export default function InvestmentPlansScreen() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="plan-form-title"
-            className="my-auto max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
           >
-            <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
+            <div className="flex items-start justify-between border-b border-slate-100 px-3 py-2.5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
                   Plan settings
                 </p>
                 <h2
                   id="plan-form-title"
-                  className="mt-1 text-xl font-bold text-slate-950"
+                  className="mt-1 text-lg font-bold text-slate-950"
                 >
                   {editingId ? "Edit investment plan" : "Add investment plan"}
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-xs text-slate-500">
                   Set the terms and assets users can choose.
                 </p>
               </div>
@@ -502,12 +502,12 @@ export default function InvestmentPlansScreen() {
                   setFormOpen(false);
                   setEditingId(null);
                 }}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={submit} className="grid gap-2.5 p-4 sm:grid-cols-2">
+            <form onSubmit={submit} className="grid gap-2 p-3 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-700">
                 Plan name
                 <input

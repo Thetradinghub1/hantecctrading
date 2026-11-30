@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import TradesScreen from "@/screens/admin/tradesScreen/TradesScreen";
+import InvestmentsScreen from "@/screens/admin/investmentsScreen/InvestmentsScreen";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 export default function Page() {
   return (
     <Suspense
-      fallback={<LoadingIndicator label="Loading trades…" className="p-6" />}
+      fallback={<LoadingIndicator label="Loading investments…" className="p-6" />}
     >
-      <TradesScreen />
+      <InvestmentsScreen />
     </Suspense>
   );
 }

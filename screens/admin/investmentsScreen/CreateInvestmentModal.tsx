@@ -22,6 +22,34 @@ const WALLET_ASSETS: Asset[] = ["BTC", "ETH", "USDT"];
 const fieldClass =
   "mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
+const assetAmountFormat = new Intl.NumberFormat("en-US", {
+  maximumSignificantDigits: 8,
+});
+const coinGeckoPriceUrl =
+  "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd";
+
+type MarketPrices = Record<Asset, number>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function readCoinPrice(data: unknown, coinId: string): number {
+  if (!isRecord(data) || !isRecord(data[coinId])) {
+    throw new Error(`The price for ${coinId} was not returned.`);
+  }
+  const usd = data[coinId].usd;
+  if (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0) {
+    throw new Error(`The USD price for ${coinId} is invalid.`);
+  }
+  return usd;
+}
+
 const userLabel = (user: AdminUser) => `${user.fullName} · ${user.email}`;
 
 function useOutsideClose(
@@ -331,9 +359,45 @@ export default function CreateInvestmentModal({
   const [targetId, setTargetId] = useState("");
   const [asset, setAsset] = useState<Asset>("BTC");
   const [amount, setAmount] = useState("");
+  const [marketPrices, setMarketPrices] = useState<MarketPrices | null>(null);
+  const [priceError, setPriceError] = useState("");
+  const [isLoadingPrices, setIsLoadingPrices] = useState(true);
 
   const plans = useInvestmentPlans(1);
   const create = useAdminCreateInvestment();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadMarketPrices() {
+      try {
+        const response = await fetch(coinGeckoPriceUrl, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`Price service returned HTTP ${response.status}.`);
+        }
+        const data: unknown = await response.json();
+        setMarketPrices({
+          BTC: readCoinPrice(data, "bitcoin"),
+          ETH: readCoinPrice(data, "ethereum"),
+          USDT: readCoinPrice(data, "tether"),
+        });
+        setPriceError("");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setPriceError(
+          error instanceof Error
+            ? error.message
+            : "Current market prices could not be loaded.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingPrices(false);
+      }
+    }
+    void loadMarketPrices();
+    return () => controller.abort();
+  }, []);
 
   const planOptions = (plans.data?.data ?? []).filter((plan) => plan.active);
   const selectedPlan = planOptions.find((plan) => plan._id === targetId);
@@ -346,6 +410,21 @@ export default function CreateInvestmentModal({
   const assetValue: Asset = assetChoices.includes(asset)
     ? asset
     : assetChoices[0];
+  const selectedAssetPrice = marketPrices?.[assetValue] ?? null;
+  const minimumUsd = selectedPlan ? selectedPlan.minUsdCents / 100 : null;
+  const maximumUsd = selectedPlan ? selectedPlan.maxUsdCents / 100 : null;
+  const minimumAsset =
+    minimumUsd !== null && selectedAssetPrice
+      ? minimumUsd / selectedAssetPrice
+      : null;
+  const maximumAsset =
+    maximumUsd !== null && selectedAssetPrice
+      ? maximumUsd / selectedAssetPrice
+      : null;
+  const amountUsdEstimate =
+    selectedAssetPrice && Number(amount) > 0
+      ? Number(amount) * selectedAssetPrice
+      : null;
   // Only ask for the asset when the plan leaves a real choice.
   const askAsset = Boolean(selectedPlan) && assetChoices.length > 1;
 
@@ -395,20 +474,20 @@ export default function CreateInvestmentModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-investment-title"
-        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-[18rem] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-3 py-2.5">
+        <div className="flex items-start justify-between border-b border-slate-100 px-3 py-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
               Investments
             </p>
             <h2
               id="create-investment-title"
-              className="mt-1 text-lg font-bold text-slate-950"
+              className="mt-1 text-base font-bold text-slate-950"
             >
               Create investment
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-[11px] leading-4 text-slate-500">
               Open an investment for a user. The amount is taken from that
               user’s wallet.
             </p>
@@ -418,9 +497,9 @@ export default function CreateInvestmentModal({
             aria-label="Close"
             disabled={create.isPending}
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -445,14 +524,31 @@ export default function CreateInvestmentModal({
             }))}
           />
           {selectedPlan && (
-            <p className="-mt-1 text-[11px] text-slate-500">
-              Allowed range: ${(selectedPlan.minUsdCents / 100).toLocaleString()}{" "}
-              to ${(selectedPlan.maxUsdCents / 100).toLocaleString()} (USD
-              value).
-              {selectedPlan.assets.length > 0 && (
-                <> Plan assets: {selectedPlan.assets.join(", ")}.</>
+            <div className="-mt-1 space-y-0.5 text-[10px] leading-4 text-slate-500">
+              <p>
+                Plan range:{" "}
+                {usdFormat.format(selectedPlan.minUsdCents / 100)}–
+                {usdFormat.format(selectedPlan.maxUsdCents / 100)} USD.
+              </p>
+              {selectedAssetPrice !== null &&
+              minimumAsset !== null &&
+              maximumAsset !== null ? (
+                <p>
+                  At {usdFormat.format(selectedAssetPrice)} per {assetValue}:{" "}
+                  {assetAmountFormat.format(minimumAsset)}–
+                  {assetAmountFormat.format(maximumAsset)} {assetValue}.
+                </p>
+              ) : (
+                <p>
+                  {isLoadingPrices
+                    ? `Loading ${assetValue}/USD quote…`
+                    : `The ${assetValue}/USD estimate is unavailable; the USD plan range still applies.`}
+                </p>
               )}
-            </p>
+              {selectedPlan.assets.length > 0 && (
+                <p>Plan assets: {selectedPlan.assets.join(", ")}.</p>
+              )}
+            </div>
           )}
           {plans.error && (
             <p role="alert" className="text-xs text-rose-700">
@@ -491,6 +587,13 @@ export default function CreateInvestmentModal({
                 aria-invalid={amount !== "" && !amountIsValid}
                 className={fieldClass}
               />
+              <span className="mt-1 block text-[10px] font-normal leading-4 text-slate-500">
+                {amountUsdEstimate !== null
+                  ? `≈ ${usdFormat.format(amountUsdEstimate)} USD at the current ${assetValue} price.`
+                  : priceError
+                    ? `USD estimate unavailable: ${priceError}`
+                    : "Enter an amount in the selected asset; its USD estimate will appear here."}
+              </span>
             </label>
           </div>
           {selectedPlan && !askAsset && (
