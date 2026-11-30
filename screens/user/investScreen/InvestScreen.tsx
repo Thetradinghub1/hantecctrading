@@ -358,7 +358,8 @@ export default function InvestScreen() {
               My investments
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              {investments.data?.pagination.total ?? 0} total investments
+              {(investments.data?.pagination.total ?? 0).toLocaleString("en-US")}{" "}
+              total investments
             </p>
           </div>
         </div>
