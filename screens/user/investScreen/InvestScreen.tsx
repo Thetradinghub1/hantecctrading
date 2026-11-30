@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  CalendarDays,
   ChartNoAxesCombined,
   Sparkles,
 } from "lucide-react";
@@ -19,6 +18,12 @@ const currency = new Intl.NumberFormat("en-US", {
   currency: "USD",
   maximumFractionDigits: 2,
 });
+
+function formatDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+}
 
 export default function InvestScreen() {
   const [page, setPage] = useState(1);
@@ -99,117 +104,6 @@ export default function InvestScreen() {
           Select an allocation asset and enter the investment amount in USD.
         </p>
       </header>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-600">
-              Your portfolio
-            </p>
-            <h2 className="mt-1 text-base font-semibold text-slate-900">
-              My investments
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {investments.data?.pagination.total ?? 0} total investments
-            </p>
-          </div>
-        </div>
-
-        {investments.isPending ? (
-          <div className="p-4">
-            <LoadingIndicator label="Loading your investments…" />
-          </div>
-        ) : investments.error ? (
-          <p role="alert" className="m-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
-            {investments.error.message}
-          </p>
-        ) : investments.data?.data.length ? (
-          <div className="divide-y divide-slate-100">
-            {investments.data.data.map((investment) => (
-              <article
-                key={investment._id}
-                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate text-sm font-semibold text-slate-900">
-                      {cleanDisplayName(investment.targetName)}
-                    </h3>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-bold capitalize ${
-                        investment.status === "open" ||
-                        investment.status === "active"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : investment.status === "pending"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {investment.status}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Opened {new Date(investment.createdAt).toLocaleDateString()} · {investment.targetSnapshot.durationDays} days
-                  </p>
-                  {(investment.maturityDate || investment.closedAt) && (
-                    <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-400">
-                      {investment.maturityDate && (
-                        <>
-                          <CalendarDays size={12} /> Matures{" "}
-                          {new Date(investment.maturityDate).toLocaleDateString()}
-                        </>
-                      )}
-                      {investment.closedAt &&
-                        ` · Closed ${new Date(investment.closedAt).toLocaleDateString()}`}
-                    </p>
-                  )}
-                </div>
-                <p className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
-                  {Number.isFinite(Number(investment.amountUSD))
-                    ? `${currency.format(Number(investment.amountUSD))} USD`
-                    : "USD amount unavailable"}
-                </p>
-                <p className="shrink-0 text-xs text-slate-500">
-                  Allocation asset: {investment.asset}
-                </p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="px-4 py-9 text-center">
-            <p className="text-sm font-semibold text-slate-800">No investments yet</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Investments you open from the plans below will appear here.
-            </p>
-          </div>
-        )}
-
-        {investments.data?.pagination && investments.data.pagination.totalPages > 1 && (
-          <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-            <p className="text-xs text-slate-500">
-              Page {investments.data.pagination.page} of {investments.data.pagination.totalPages}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!investments.data.pagination.hasPreviousPage}
-                onClick={() => setInvestmentPage((current) => current - 1)}
-                className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={!investments.data.pagination.hasNextPage}
-                onClick={() => setInvestmentPage((current) => current + 1)}
-                className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          </footer>
-        )}
-      </section>
 
       {message && (
         <p
@@ -453,6 +347,151 @@ export default function InvestScreen() {
           There are no active investment plans.
         </p>
       )}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-600">
+              Your portfolio
+            </p>
+            <h2 className="mt-1 text-base font-semibold text-slate-900">
+              My investments
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {investments.data?.pagination.total ?? 0} total investments
+            </p>
+          </div>
+        </div>
+
+        {investments.isPending ? (
+          <div className="p-4">
+            <LoadingIndicator label="Loading your investments…" />
+          </div>
+        ) : investments.error ? (
+          <p
+            role="alert"
+            className="m-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+          >
+            {investments.error.message}
+          </p>
+        ) : investments.data?.data.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  {[
+                    "Plan",
+                    "Status",
+                    "Asset",
+                    "Amount (USD)",
+                    "Opened",
+                    "Matures",
+                    "Closed",
+                  ].map((label) => (
+                    <th
+                      key={label}
+                      className="whitespace-nowrap px-4 py-3 font-semibold"
+                    >
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {investments.data.data.map((investment) => {
+                  const statusClass =
+                    investment.status === "open" ||
+                    investment.status === "active"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : investment.status === "pending"
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-slate-100 text-slate-600";
+                  const openedAt =
+                    investment.openedAt ??
+                    investment.entryDate ??
+                    investment.createdAt;
+
+                  return (
+                    <tr
+                      key={investment._id}
+                      className="text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-900">
+                          {cleanDisplayName(investment.targetName)}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          {investment.targetSnapshot.durationDays} days
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold capitalize ${statusClass}`}
+                        >
+                          {investment.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-semibold">{investment.asset}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
+                        {investment.amountUSD?.trim() &&
+                        Number.isFinite(Number(investment.amountUSD))
+                          ? `${currency.format(Number(investment.amountUSD))} USD`
+                          : "USD amount unavailable"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {formatDate(openedAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {formatDate(investment.maturityDate)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {formatDate(investment.closedAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="px-4 py-9 text-center">
+            <p className="text-sm font-semibold text-slate-800">
+              No investments yet
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Investments you open from the plans above will appear here.
+            </p>
+          </div>
+        )}
+
+        {investments.data?.pagination &&
+          investments.data.pagination.totalPages > 1 && (
+            <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+              <p className="text-xs text-slate-500">
+                Page {investments.data.pagination.page} of{" "}
+                {investments.data.pagination.totalPages}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={!investments.data.pagination.hasPreviousPage}
+                  onClick={() => setInvestmentPage((current) => current - 1)}
+                  className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={!investments.data.pagination.hasNextPage}
+                  onClick={() => setInvestmentPage((current) => current + 1)}
+                  className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </footer>
+          )}
+      </section>
     </main>
   );
 }
