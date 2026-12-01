@@ -165,29 +165,6 @@ function PortfolioPanels({
       aria-label="Portfolio overview"
       className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3"
     >
-      {/* Equity */}
-      <MetricCard
-        icon={Scale}
-        iconClass="bg-blue-100 text-blue-700"
-        title="Equity"
-        subtitle="Total account value"
-        badge={
-          <span className="rounded-full border border-slate-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
-            NET
-          </span>
-        }
-        footer={
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
-            <span className="text-slate-500">Free margin</span>
-            <span className="font-semibold tabular-nums text-amber-600">
-              {formatUsd(freeMargin)}
-            </span>
-          </div>
-        }
-      >
-        <BigAmount value={equity} />
-      </MetricCard>
-
       {/* Total invested */}
       <MetricCard
         icon={Wallet}
@@ -212,6 +189,29 @@ function PortfolioPanels({
         }
       >
         <BigAmount value={inv} />
+      </MetricCard>
+
+      {/* Equity */}
+      <MetricCard
+        icon={Scale}
+        iconClass="bg-blue-100 text-blue-700"
+        title="Equity"
+        subtitle="Total account value"
+        badge={
+          <span className="rounded-full border border-slate-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
+            NET
+          </span>
+        }
+        footer={
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
+            <span className="text-slate-500">Free margin</span>
+            <span className="font-semibold tabular-nums text-amber-600">
+              {formatUsd(freeMargin)}
+            </span>
+          </div>
+        }
+      >
+        <BigAmount value={equity} />
       </MetricCard>
 
       {/* Floating profit */}
