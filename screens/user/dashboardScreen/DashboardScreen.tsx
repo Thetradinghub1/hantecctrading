@@ -118,7 +118,7 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
         </p>
         <p className="truncate text-[11px] text-slate-500">{ticker.name}</p>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className="mt-2 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
         <p className="text-lg font-bold tabular-nums text-slate-950">
           {formatUsd(ticker.rate, "—")}
         </p>
@@ -170,7 +170,7 @@ export default function DashboardScreen() {
   const stats = [
     {
       label: "Active investments",
-      value: String(data.activeInvestments),
+      value: formatUsd(data.activeInvestments),
       note: `${data.closedInvestments} closed`,
       icon: BriefcaseBusiness,
       color: "bg-violet-100 text-violet-700",
@@ -222,13 +222,13 @@ export default function DashboardScreen() {
 
           <nav
             aria-label="Account actions"
-            className="flex flex-wrap gap-1 rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md"
+            className="grid w-full grid-cols-1 gap-1.5 rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md sm:w-auto sm:grid-cols-3"
           >
             {actions.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 text-xs font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {label}

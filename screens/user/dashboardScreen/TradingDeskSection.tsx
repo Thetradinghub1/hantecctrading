@@ -42,6 +42,11 @@ function formatAmount(value?: string | null) {
   return amount === null ? "—" : `${usd.format(amount)} USD`;
 }
 
+function formatCurrency(value?: string | null) {
+  const amount = parseAmount(value);
+  return amount === null ? "—" : usd.format(amount);
+}
+
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
@@ -182,7 +187,7 @@ function PositionTable({
                   {position.asset}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
-                  {formatAmount(position.amountUSD)}
+                  {formatCurrency(position.amountUSD)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                   {formatAmount(position.entryPriceUSD)}
@@ -464,22 +469,22 @@ export default function TradingDeskSection() {
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-3">
           <Link
             href="/user/deposit"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border-2 border-blue-600 bg-white px-3 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-blue-600 bg-blue-50 px-3 text-[10px] font-bold text-blue-700 transition hover:bg-blue-100"
           >
             <ArrowDownToLine size={13} /> Deposit
           </Link>
           <Link
             href="/user/withdraw"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border-2 border-violet-500 bg-white px-3 text-[10px] font-bold text-violet-700 transition hover:bg-violet-50"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-violet-500 bg-violet-50 px-3 text-[10px] font-bold text-violet-700 transition hover:bg-violet-100"
           >
             <ArrowUpFromLine size={13} /> Withdraw
           </Link>
           <Link
             href="/user/invest"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border-2 border-emerald-500 bg-white px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-emerald-50"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border-2 border-emerald-500 bg-emerald-50 px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-emerald-100"
           >
             <ChartNoAxesCombined size={13} /> Invest
           </Link>

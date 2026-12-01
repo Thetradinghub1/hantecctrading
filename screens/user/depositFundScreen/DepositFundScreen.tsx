@@ -455,7 +455,7 @@ export default function DepositFundScreen() {
                 )}
                 {submitDeposit.isPending
                   ? "Submitting…"
-                  : "I’ve transferred the funds"}
+                  : "Done"}
               </button>
             </aside>
           </div>

@@ -168,7 +168,7 @@ export default function PaymentConfirmation({
                 </>
               ) : (
                 <>
-                  I have paid
+                  Done
                 </>
               )}
             </button>
