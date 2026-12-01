@@ -15,6 +15,7 @@ export interface Investment {
   targetSnapshot: InvestmentPlan;
   market: string;
   assets: string[];
+  ticker: string;
   tradeType: "BUY" | "SELL";
   expectedYield: number;
   asset: Asset;
@@ -23,9 +24,10 @@ export interface Investment {
   mode: "simulation";
   maturityDate: string;
   closedAt?: string | null;
-  entryPrice?: number;
-  currentMarketPrice?: number;
-  maturityTarget?: number;
+  entryPrice: number;
+  currentMarketPrice: number;
+  priceUpdatedAt: string;
+  maturityTarget: number;
   positionId: string;
   openedByAdminId: string | null;
 }

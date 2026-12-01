@@ -4,7 +4,7 @@ Each endpoint below shows the HTTP success status and the JSON body in the forma
 
 Paginated endpoints return `data` and `pagination`. The examples show one result on page 1. An empty result set has `data: []`, `total: 0`, and `totalPages: 0`.
 
-The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment inputs instead use `amount` in the selected native asset. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment and copy-trade `asset` fields select a market, while deposit and withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
+The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment inputs instead use `amount` in the selected native asset. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment `asset` selects the wallet currency, while copy-trade `asset` selects a market and deposit/withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
 
 Send `X-App-Request: sandbox` with mutations. The browser uses the HTTP-only `lab_access` and `lab_refresh` cookies for session handling. Enable credentialed requests where needed.
 
@@ -618,6 +618,7 @@ are rejected.
   "maxUsdCents": 499900,
   "market": "FOREX",
   "assets": ["Stocks", "Forex"],
+  "ticker": "EUR/USD",
   "tradeType": "BUY",
   "expectedYield": 12,
   "active": true
@@ -630,7 +631,10 @@ from 1 through 3650; `minUsdCents` is integer cents from 0 to 100,000,000,000;
 `maxUsdCents` is integer cents from 1 to 100,000,000,000 and at least the
 minimum; `assets` contains 1–10
 non-empty strings of at most 40 characters; `tradeType` is `BUY` or `SELL`;
-`expectedYield` is a finite non-negative percentage; and `active` is boolean.
+`ticker` is a required Twelve Data instrument symbol such as `EUR/USD`,
+`XAU/USD`, or `SPY`; `expectedYield` is from 0 to 10,000 with at most two
+decimal places; and `active` is boolean. `ticker` identifies the single
+instrument used for the plan's quote. `assets` remains descriptive metadata.
 
 Plan responses add `_id`, `createdAt`, optional `updatedAt`, `updatedBy`, and
 `mode: "simulation"` to the saved fields. User plan routes return active plans;
@@ -668,8 +672,13 @@ fixed demo prices and checks plan USD limits and available funds.
 
 ### Investment response
 
-The response stores a snapshot of the plan and the plan's trading direction
-and expected yield. The amount is the native-asset amount:
+Before starting the database transaction, the backend fetches a quote for the
+plan's `ticker` from Twelve Data. It stores that quote as both `entryPrice` and
+the initial `currentMarketPrice`, and stores a snapshot of the plan. The
+`TWELVE_DATA_API_KEY` environment variable must be configured. Quote
+availability, delay, and exchange entitlements depend on the Twelve Data
+account. Provider failures are returned as API errors; the backend does not
+substitute a fabricated price.
 
 ```json
 {
@@ -689,6 +698,7 @@ and expected yield. The amount is the native-asset amount:
     "maxUsdCents": 499900,
     "market": "FOREX",
     "assets": ["Stocks", "Forex"],
+    "ticker": "EUR/USD",
     "tradeType": "BUY",
     "expectedYield": 12,
     "active": true,
@@ -697,7 +707,12 @@ and expected yield. The amount is the native-asset amount:
   },
   "market": "FOREX",
   "assets": ["Stocks", "Forex"],
+  "ticker": "EUR/USD",
   "tradeType": "BUY",
+  "entryPrice": 1.08125,
+  "currentMarketPrice": 1.08125,
+  "priceUpdatedAt": "2026-12-01T10:00:00.000Z",
+  "maturityTarget": 1120,
   "expectedYield": 12,
   "positionId": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
   "asset": "USDT",
@@ -715,11 +730,20 @@ users. Both use the standard `data`/`pagination` envelope. Open records use
 `status: "active"`; closed records use `status: "closed"` and include
 `closedAt`. `maturityDate` is creation time plus plan duration.
 
-`expectedYield` is a projection, not guaranteed or paid return. Optional
-position-level `entryPrice`, `currentMarketPrice`, and `maturityTarget` are not
-populated by the current allocation endpoint. The service has no market-price
-feed, does not calculate trading returns or floating P&L, and returns only the
-original principal when closing an investment.
+`entryPrice` is the provider quote captured when the position opens.
+`currentMarketPrice` and `priceUpdatedAt` are refreshed by the API on
+investment detail, list, and close responses. Quotes are cached for up to five
+seconds per backend process. `maturityTarget` is the invested USD principal
+multiplied by `(1 + expectedYield / 100)`, rounded to cents using the backend's
+fixed demo conversion rates for BTC, ETH, and USDT.
+
+`expectedYield` is a projection, not guaranteed or paid return. `floatingProfit`
+is not stored or returned; if displayed, calculate the price component from
+trade direction, position size, entry price, and current quote: for `BUY`,
+`(currentPrice - entryPrice) * quantity`; for `SELL`,
+`(entryPrice - currentPrice) * quantity`. Closing an investment returns only
+the original principal. Quote data does not execute trades or pay projected
+yield.
 
 The admin investment delete action sends no body. Its response status and body
 are not specified by the supplied investment contract.

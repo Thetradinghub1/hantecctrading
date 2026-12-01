@@ -29,6 +29,7 @@ type PlanForm = {
   maxUsd: string;
   market: string;
   assets: string;
+  ticker: string;
   tradeType: "BUY" | "SELL";
   expectedYield: string;
   active: boolean;
@@ -42,6 +43,7 @@ const emptyForm: PlanForm = {
   maxUsd: "",
   market: "",
   assets: "",
+  ticker: "",
   tradeType: "BUY",
   expectedYield: "",
   active: true,
@@ -84,6 +86,7 @@ function toForm(plan: InvestmentPlan): PlanForm {
     maxUsd: String(plan.maxUsdCents / 100),
     market: plan.market,
     assets: plan.assets.join(", "),
+    ticker: plan.ticker,
     tradeType: plan.tradeType,
     expectedYield: String(plan.expectedYield),
     active: plan.active,
@@ -161,11 +164,12 @@ export default function InvestmentPlansScreen() {
       form.name.trim().length > 120 ||
       !form.description.trim() ||
       form.description.trim().length > 1000 ||
+      !form.ticker.trim() ||
       markets.length === 0 ||
       markets.join(", ").length > 120
     ) {
       setFormValidationError(
-        "Enter a plan name, description, at least one market, and asset values within the allowed lengths.",
+        "Enter a plan name, description, ticker, at least one market, and asset values within the allowed lengths.",
       );
       return;
     }
@@ -202,12 +206,13 @@ export default function InvestmentPlansScreen() {
     }
     const expectedYield = Number(form.expectedYield);
     if (
-      !form.expectedYield.trim() ||
+      !/^\d+(?:\.\d{1,2})?$/.test(form.expectedYield.trim()) ||
       !Number.isFinite(expectedYield) ||
-      expectedYield < 0
+      expectedYield < 0 ||
+      expectedYield > 10_000
     ) {
       setFormValidationError(
-        "Expected yield must be a non-negative finite number.",
+        "Expected yield must be from 0 to 10,000 with no more than two decimal places.",
       );
       return;
     }
@@ -219,6 +224,7 @@ export default function InvestmentPlansScreen() {
       maxUsdCents: Math.round(maxUsd * 100),
       market: markets.join(", "),
       assets,
+      ticker: form.ticker.trim(),
       tradeType: form.tradeType,
       expectedYield,
       active: form.active,
@@ -262,6 +268,7 @@ export default function InvestmentPlansScreen() {
       maxUsdCents: plan.maxUsdCents,
       market: plan.market,
       assets: plan.assets,
+      ticker: plan.ticker,
       tradeType: plan.tradeType,
       expectedYield: plan.expectedYield,
       active: true,
@@ -432,6 +439,9 @@ export default function InvestmentPlansScreen() {
                   <h2 className="mt-1.5 truncate text-lg font-bold text-slate-950">
                     {cleanDisplayName(plan.name)}
                   </h2>
+                  <p className="mt-1 text-xs font-medium text-slate-600">
+                    Ticker: {plan.ticker}
+                  </p>
                 </div>
                 <span
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${plan.active ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"}`}
@@ -591,7 +601,7 @@ export default function InvestmentPlansScreen() {
                   {editingId ? "Edit investment plan" : "Add investment plan"}
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Set the terms and assets users can choose.
+                  Configure the instrument, plan terms, and supported assets.
                 </p>
               </div>
               <button
@@ -695,6 +705,18 @@ export default function InvestmentPlansScreen() {
                   </div>
                 )}
               </div>
+              <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                Twelve Data ticker
+                <input
+                  required
+                  value={form.ticker}
+                  onChange={(event) =>
+                    setForm({ ...form, ticker: event.target.value })
+                  }
+                  placeholder="EUR/USD, XAU/USD, or SPY"
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </label>
               <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
                 Description
                 <textarea
@@ -832,7 +854,8 @@ export default function InvestmentPlansScreen() {
                   required
                   type="number"
                   min={0}
-                  step="any"
+                  max={10_000}
+                  step="0.01"
                   value={form.expectedYield}
                   onChange={(event) =>
                     setForm({ ...form, expectedYield: event.target.value })

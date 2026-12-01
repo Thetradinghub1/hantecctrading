@@ -22,10 +22,40 @@ const currency = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+const quoteFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 10,
+});
+
+function formatQuote(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? quoteFormat.format(value)
+    : "—";
+}
+
+function formatUsdTarget(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? currency.format(value)
+    : "—";
+}
+
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
 }
 
 function assetPrecision(asset: Asset) {
@@ -202,7 +232,7 @@ export default function InvestScreen() {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] font-medium text-slate-500">
-                  {plan.market} allocation
+                  {plan.market} · {plan.ticker}
                 </p>
               </div>
             </div>
@@ -236,8 +266,8 @@ export default function InvestScreen() {
             </dl>
 
             <p className="relative mt-2 text-[10px] text-slate-500">
-              {plan.tradeType} · Expected yield {plan.expectedYield}% (projected,
-              not guaranteed)
+              {plan.tradeType} · {plan.ticker} · Expected yield{" "}
+              {plan.expectedYield}% (projected, not guaranteed)
             </p>
 
             <div className="relative mt-3 flex flex-wrap gap-1.5">
@@ -384,14 +414,17 @@ export default function InvestScreen() {
           </p>
         ) : investments.data?.data.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
+            <table className="w-full min-w-[1180px] text-left text-xs">
               <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
                 <tr>
                   {[
-                    "Plan",
+                    "Plan / ticker",
                     "Status",
                     "Asset",
                     "Amount (asset)",
+                    "Entry quote",
+                    "Current quote",
+                    "Maturity target (USD)",
                     "Opened",
                     "Matures",
                     "Closed",
@@ -423,6 +456,7 @@ export default function InvestScreen() {
                           {cleanDisplayName(investment.targetName)}
                         </p>
                         <p className="mt-1 text-[10px] text-slate-500">
+                          {investment.ticker} ·{" "}
                           {investment.targetSnapshot.durationDays} days
                         </p>
                       </td>
@@ -436,6 +470,18 @@ export default function InvestScreen() {
                       <td className="px-4 py-3 font-semibold">{investment.asset}</td>
                       <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
                         {formatNativeAmount(investment.amount, investment.asset)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                        {formatQuote(investment.entryPrice)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                        <p>{formatQuote(investment.currentMarketPrice)}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          Updated {formatDateTime(investment.priceUpdatedAt)}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
+                        {formatUsdTarget(investment.maturityTarget)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {formatDate(openedAt)}

@@ -28,6 +28,22 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+const quoteFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 10,
+});
+
+function formatQuote(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? quoteFormat.format(value)
+    : "—";
+}
+
+function formatUsdTarget(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? usd.format(value)
+    : "—";
+}
+
 function parseAmount(value?: string | number | null) {
   if (value === undefined || value === null) return null;
   if (typeof value === "string" && !value.trim()) return null;
@@ -59,6 +75,20 @@ function formatDate(value?: string | null) {
         month: "short",
         day: "numeric",
         year: "numeric",
+      });
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
       });
 }
 
@@ -115,15 +145,19 @@ function PositionTable({
     <div className="overflow-x-auto">
       <table
         aria-label="Investment positions"
-        className="w-full min-w-[820px] text-left text-xs"
+        className="w-full min-w-[1240px] text-left text-xs"
       >
         <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
           <tr>
             {[
               "Investment",
               "Plan / assets",
+              "Ticker",
               "Asset",
               "Investment amount",
+              "Entry price",
+              "Current price",
+              "Maturity target",
               "Expected yield",
               "Opened",
               "Matures",
@@ -171,11 +205,26 @@ function PositionTable({
                     </p>
                   )}
                 </td>
+                <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-800">
+                  {position.ticker}
+                </td>
                 <td className="px-4 py-3 font-semibold text-slate-700">
                   {position.asset}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
                   {formatNativeAmount(position.amount, position.asset)}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
+                  {formatQuote(position.entryPrice)}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
+                  <p>{formatQuote(position.currentMarketPrice)}</p>
+                  <p className="mt-1 text-[9px] text-slate-500">
+                    Updated {formatDateTime(position.priceUpdatedAt)}
+                  </p>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
+                  {formatUsdTarget(position.maturityTarget)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                   {expectedYield}%
@@ -556,7 +605,14 @@ export default function TradingDeskSection() {
                       </p>
                       <p className="mt-1 text-[9px] text-slate-500">
                         {position.market ?? position.targetSnapshot.market} ·{" "}
-                        {position.tradeType ?? position.targetSnapshot.tradeType}
+                        {position.tradeType ?? position.targetSnapshot.tradeType} ·{" "}
+                        {position.ticker}
+                      </p>
+                      <p className="mt-1 text-[9px] tabular-nums text-slate-600">
+                        {formatQuote(position.currentMarketPrice)}{" "}
+                        <span className="text-slate-400">
+                          · entry {formatQuote(position.entryPrice)}
+                        </span>
                       </p>
                     </div>
                     <p className="shrink-0 text-xs font-bold tabular-nums text-blue-700">
@@ -567,8 +623,8 @@ export default function TradingDeskSection() {
                   </article>
                 ))}
                 <p className="pt-1 text-[9px] leading-4 text-slate-500">
-                  Projected yield is not guaranteed. Live quotes, trading
-                  returns, and floating P&amp;L are not provided.
+                  Quotes are sourced from Twelve Data and refreshed by the API.
+                  Projected yield is not guaranteed or paid.
                 </p>
               </div>
             )}
@@ -595,8 +651,9 @@ export default function TradingDeskSection() {
                 release the reservation.
               </li>
               <li>
-                Expected yield is only a projection. The service does not
-                provide live prices, calculate trading returns, or pay yield.
+                Prices are Twelve Data quotes returned by the API; they do not
+                execute trades. Expected yield is only a projection and is not
+                paid.
               </li>
             </ul>
           </section>

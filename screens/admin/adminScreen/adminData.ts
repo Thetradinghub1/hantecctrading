@@ -5,6 +5,11 @@ export type AdminRow = {
   amount?: number | null;
   amountDisplay?: string;
   asset?: string;
+  ticker?: string;
+  entryPrice?: string;
+  currentMarketPrice?: string;
+  priceUpdatedAt?: string;
+  maturityTarget?: string;
   network?: string;
   date: string;
   status: string;

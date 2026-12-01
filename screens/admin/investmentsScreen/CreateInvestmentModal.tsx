@@ -456,6 +456,9 @@ export default function CreateInvestmentModal({
                 {usdFormat.format(selectedPlan.minUsdCents / 100)}–
                 {usdFormat.format(selectedPlan.maxUsdCents / 100)} USD.
               </p>
+              <p>
+                {selectedPlan.market} · {selectedPlan.ticker}
+              </p>
               {selectedPlan.assets.length > 0 && (
                 <p>Plan assets: {selectedPlan.assets.join(", ")}.</p>
               )}

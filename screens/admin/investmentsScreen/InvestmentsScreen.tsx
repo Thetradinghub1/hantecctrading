@@ -12,6 +12,16 @@ import { displayStatus } from "../adminScreen/adminData";
 import type { AdminRow } from "../adminScreen/adminData";
 import { cleanDisplayName } from "@/shared/utils/display";
 
+const quoteFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 10,
+});
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 function formatNativeAmount(value: string, asset: string) {
   if (!value.trim() || !Number.isFinite(Number(value))) {
     return "Amount unavailable";
@@ -20,6 +30,31 @@ function formatNativeAmount(value: string, asset: string) {
   const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const normalizedFraction = fraction?.replace(/0+$/, "");
   return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+}
+
+function formatQuote(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? quoteFormat.format(value)
+    : "—";
+}
+
+function formatUsdTarget(value?: number) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? usdFormat.format(value)
+    : "—";
 }
 
 export default function InvestmentsScreen() {
@@ -37,6 +72,11 @@ export default function InvestmentsScreen() {
     amount: Number(investment.amount),
     amountDisplay: formatNativeAmount(investment.amount, investment.asset),
     asset: investment.asset,
+    ticker: investment.ticker,
+    entryPrice: formatQuote(investment.entryPrice),
+    currentMarketPrice: formatQuote(investment.currentMarketPrice),
+    priceUpdatedAt: formatDateTime(investment.priceUpdatedAt),
+    maturityTarget: formatUsdTarget(investment.maturityTarget),
     date: new Date(investment.createdAt).toLocaleDateString(),
     status: displayStatus(investment.status),
     detail: investment.userId,
@@ -53,6 +93,11 @@ export default function InvestmentsScreen() {
           { key: "detail", label: "User ID" },
           { key: "name", label: "Plan" },
           { key: "asset", label: "Asset" },
+          { key: "ticker", label: "Ticker" },
+          { key: "entryPrice", label: "Entry price" },
+          { key: "currentMarketPrice", label: "Current price" },
+          { key: "priceUpdatedAt", label: "Price updated" },
+          { key: "maturityTarget", label: "Maturity target (USD)" },
           { key: "amount", label: "Amount" },
           { key: "date", label: "Opened" },
         ]}

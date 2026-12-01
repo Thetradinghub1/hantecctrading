@@ -8,6 +8,7 @@ export interface InvestmentPlan {
   maxUsdCents: number;
   market: string;
   assets: string[];
+  ticker: string;
   tradeType: "BUY" | "SELL";
   expectedYield: number;
   active: boolean;
