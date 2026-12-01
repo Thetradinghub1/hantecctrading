@@ -14,19 +14,14 @@ import { useAdminUsers } from "@/features/users/hooks";
 import type { AdminUser } from "@/features/users/types";
 import { useInvestmentPlans } from "@/features/investment-plans/hooks";
 import { useAdminCreateInvestment } from "@/features/investments/hooks";
-import type { Asset } from "@/features/wallets/types";
 import { cleanDisplayName } from "@/shared/utils/display";
 
-const WALLET_ASSETS: Asset[] = ["BTC", "ETH", "USDT"];
-const assetPrecision = (asset: Asset) =>
-  asset === "BTC" ? 8 : asset === "ETH" ? 18 : 6;
-
-function isValidAmount(value: string, asset: Asset) {
-  const precision = assetPrecision(asset);
+function isValidAmount(value: string) {
   const amount = value.trim();
   return (
-    new RegExp(`^\\d+(?:\\.\\d{1,${precision}})?$`).test(amount) &&
-    /[1-9]/.test(amount)
+    /^\d+(?:\.\d{1,2})?$/.test(amount) &&
+    Number.isFinite(Number(amount)) &&
+    Number(amount) > 0
   );
 }
 
@@ -345,19 +340,27 @@ export default function CreateInvestmentModal({
   onCreated: (message: string) => void;
 }) {
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [targetId, setTargetId] = useState("");
-  const [asset, setAsset] = useState<Asset>("BTC");
+  const [planId, setPlanId] = useState("");
   const [amount, setAmount] = useState("");
 
   const plans = useInvestmentPlans(1);
   const create = useAdminCreateInvestment();
 
   const planOptions = (plans.data?.data ?? []).filter((plan) => plan.active);
-  const selectedPlan = planOptions.find((plan) => plan._id === targetId);
+  const selectedPlan = planOptions.find((plan) => plan._id === planId);
 
-  const amountIsValid = isValidAmount(amount, asset);
+  const amountIsValid = isValidAmount(amount);
+  const amountValue = Number(amount);
+  const amountWithinPlanLimits =
+    Boolean(selectedPlan) &&
+    amountIsValid &&
+    amountValue >= (selectedPlan?.minUsdCents ?? 0) / 100 &&
+    amountValue <= (selectedPlan?.maxUsdCents ?? 0) / 100;
   const canSubmit =
-    Boolean(user) && Boolean(targetId) && amountIsValid && !create.isPending;
+    Boolean(user) &&
+    Boolean(planId) &&
+    amountWithinPlanLimits &&
+    !create.isPending;
 
   // Escape closes the dialog (open dropdowns handle and swallow it first).
   useEffect(() => {
@@ -374,12 +377,11 @@ export default function CreateInvestmentModal({
     try {
       const record = await create.mutateAsync({
         userId: user._id,
-        targetId,
-        asset,
-        amount: amount.trim(),
+        planId,
+        amount: Number(amount.trim()),
       });
       onCreated(
-        `Investment created in ${cleanDisplayName(record.targetName)} for ${record.amount} ${record.asset}.`,
+        `Investment created in ${cleanDisplayName(record.planName)} for ${usdFormat.format(record.amount)}.`,
       );
       onClose();
     } catch {
@@ -414,8 +416,8 @@ export default function CreateInvestmentModal({
               Create investment
             </h2>
             <p className="mt-1 text-[11px] leading-4 text-slate-500">
-              Open an investment for a user. The amount is taken from that
-              user’s wallet.
+              Open an investment for a user. The USD amount is debited from
+              their USDT wallet.
             </p>
           </div>
           <button
@@ -434,8 +436,8 @@ export default function CreateInvestmentModal({
 
           <Dropdown
             label="Investment plan"
-            value={targetId}
-            onChange={setTargetId}
+            value={planId}
+            onChange={setPlanId}
             disabled={plans.isPending || planOptions.length === 0}
             placeholder={
               plans.isPending
@@ -470,37 +472,32 @@ export default function CreateInvestmentModal({
             </p>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.5fr)_minmax(0,1fr)]">
-              <Dropdown
-                label="Asset"
-                value={asset}
-                onChange={(value) => setAsset(value as Asset)}
-                placeholder="Select asset"
-                options={WALLET_ASSETS.map((choice) => ({
-                  value: choice,
-                  label: choice,
-                }))}
-              />
+          <div>
             <label className="text-xs font-semibold text-slate-700">
-              Amount ({asset})
+              Amount (USD)
               <input
                 required
                 type="text"
                 inputMode="decimal"
-                maxLength={31}
+                maxLength={13}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder="0.00"
+                placeholder="100.00"
                 aria-invalid={amount !== "" && !amountIsValid}
                 className={fieldClass}
               />
             </label>
           </div>
-          {selectedPlan && (
-            <p className="-mt-1 text-[11px] text-slate-500">
-              Enter up to {assetPrecision(asset)} decimal places. The backend
-              converts this asset amount at its fixed demo price and validates
-              the plan&apos;s USD range and the user&apos;s shared USD balance.
+          {amount !== "" && !amountIsValid && (
+            <p role="alert" className="-mt-1 text-xs text-rose-700">
+              Enter a positive USD amount with up to two decimal places.
+            </p>
+          )}
+          {amountIsValid && selectedPlan && !amountWithinPlanLimits && (
+            <p role="alert" className="-mt-1 text-xs text-rose-700">
+              Amount must be between{" "}
+              {usdFormat.format(selectedPlan.minUsdCents / 100)} and{" "}
+              {usdFormat.format(selectedPlan.maxUsdCents / 100)}.
             </p>
           )}
 

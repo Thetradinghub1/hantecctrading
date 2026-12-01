@@ -11,7 +11,6 @@ import {
   useInvestments,
 } from "@/features/investments/hooks";
 import type { InvestmentPlan } from "@/features/investment-plans/types";
-import type { Asset } from "@/features/wallets/types";
 import { useWallets } from "@/features/wallets/hooks";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
@@ -58,21 +57,14 @@ function formatDateTime(value?: string | null) {
       });
 }
 
-function assetPrecision(asset: Asset) {
-  return asset === "BTC" ? 8 : asset === "ETH" ? 18 : 6;
-}
-
 function isValidUsdAmount(value: string) {
   const amount = value.trim();
-  return /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && /[1-9]/.test(amount);
-}
-
-function formatNativeAmount(value: string, asset: Asset) {
-  if (!value.trim()) return "Amount unavailable";
-  const [whole, fraction] = value.split(".");
-  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const normalizedFraction = fraction?.replace(/0+$/, "");
-  return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
+  const parsed = Number(amount);
+  return (
+    /^\d+(?:\.\d{1,2})?$/.test(amount) &&
+    Number.isFinite(parsed) &&
+    parsed > 0
+  );
 }
 
 function formatUsdInput(value: string) {
@@ -87,9 +79,7 @@ export default function InvestScreen() {
   const investments = useInvestments({ page: investmentPage });
   const createInvestment = useCreateInvestment();
   const wallets = useWallets();
-  const [planInputs, setPlanInputs] = useState<
-    Record<string, { asset: Asset; amount: string }>
-  >({});
+  const [planInputs, setPlanInputs] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const availableBalanceUsd = Number(wallets.data?.balance);
   const insufficientFunds =
@@ -104,45 +94,27 @@ export default function InvestScreen() {
       ? cleanDisplayName(createInvestment.error.message)
       : "";
 
-  const invest = async (
-    plan: InvestmentPlan,
-    asset: Asset,
-    amount: string,
-  ) => {
+  const invest = async (plan: InvestmentPlan, amount: string) => {
     setMessage("");
     try {
       const result = await createInvestment.mutateAsync({
-        targetId: plan._id,
-        asset,
-        amountUSD: amount.trim(),
+        planId: plan._id,
+        amount: Number(amount.trim()),
       });
-      setMessage(`Investment opened in ${cleanDisplayName(result.targetName)}.`);
+      setMessage(`Investment opened in ${cleanDisplayName(result.planName)}.`);
       setPlanInputs((current) => ({
         ...current,
-        [plan._id]: { asset, amount: "" },
+        [plan._id]: "",
       }));
     } catch {
       // Mutation error is shown below.
     }
   };
 
-  const updatePlanAsset = (planId: string, asset: Asset) => {
-    setPlanInputs((current) => ({
-      ...current,
-      [planId]: {
-        asset,
-        amount: current[planId]?.amount ?? "",
-      },
-    }));
-  };
-
   const updatePlanAmount = (planId: string, amount: string) => {
     setPlanInputs((current) => ({
       ...current,
-      [planId]: {
-        asset: current[planId]?.asset ?? "BTC",
-        amount,
-      },
+      [planId]: amount,
     }));
   };
 
@@ -156,8 +128,7 @@ export default function InvestScreen() {
           Choose an allocation plan
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-          Select an asset and enter the USD amount to invest.
-          The amount is checked against the plan limits.
+          Enter the USD amount to invest from your USDT wallet.
         </p>
       </header>
 
@@ -193,16 +164,17 @@ export default function InvestScreen() {
         aria-label="Available investment plans"
       >
         {(plans.data?.data ?? []).map((plan) => {
-          const input = planInputs[plan._id] ?? {
-            asset: "BTC" as Asset,
-            amount: "",
-          };
-          const amountIsValid = isValidUsdAmount(input.amount);
+          const input = planInputs[plan._id] ?? "";
+          const amountIsValid = isValidUsdAmount(input);
           const minimumUsd = plan.minUsdCents / 100;
           const maximumUsd = plan.maxUsdCents / 100;
+          const amountWithinPlanLimits =
+            amountIsValid &&
+            Number(input) >= minimumUsd &&
+            Number(input) <= maximumUsd;
           const isSubmittingThisPlan =
             createInvestment.isPending &&
-            createInvestment.variables?.targetId === plan._id;
+            createInvestment.variables?.planId === plan._id;
 
           return (
           <article
@@ -282,72 +254,49 @@ export default function InvestScreen() {
               ))}
             </div>
 
-            <div className="relative mt-3 grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 border-t border-slate-200/80 pt-3">
-              <label className="text-[10px] font-semibold text-slate-600">
-                Asset
-                <select
-                  value={input.asset}
-                  aria-label={`Allocation asset: ${input.asset}`}
-                  onChange={(event) =>
-                    updatePlanAsset(plan._id, event.target.value as Asset)
-                  }
-                  className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs"
-                >
-                  <option value="BTC">BTC</option>
-                  <option value="ETH">ETH</option>
-                  <option value="USDT">USDT</option>
-                </select>
-              </label>
-              <label className="min-w-0 text-[10px] font-semibold text-slate-600">
+            <div className="relative mt-3 border-t border-slate-200/80 pt-3">
+              <label className="block text-[10px] font-semibold text-slate-600">
                 Investment amount (USD)
                 <input
-                  value={input.amount}
+                  value={input}
                   onChange={(event) =>
                     updatePlanAmount(plan._id, event.target.value)
                   }
                   type="text"
                   inputMode="decimal"
-                  aria-invalid={input.amount !== "" && !amountIsValid}
+                  maxLength={13}
+                  aria-invalid={
+                    input !== "" && (!amountIsValid || !amountWithinPlanLimits)
+                  }
                   className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-3 text-xs transition-shadow focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
                   placeholder="0.00"
                 />
-                <span className="mt-1 block text-[9px] font-normal text-slate-500">
-                  Maximum 2 decimal places. USD plan limits:{" "}
-                  {currency.format(minimumUsd)}–{currency.format(maximumUsd)}.
-                  <br />
-                  Available shared balance (USD):{" "}
-                  {wallets.isPending
-                    ? "Loading…"
-                    : wallets.error
-                      ? "Unavailable"
-                      : Number.isFinite(availableBalanceUsd)
-                        ? currency.format(availableBalanceUsd)
-                        : "Unavailable"}
-                </span>
               </label>
             </div>
-            <p
-              role="status"
-              className="relative mt-2 text-left text-[10px] font-bold text-slate-600"
-            >
-              {input.amount !== "" && !amountIsValid
-                ? "Enter a positive USD amount with up to 2 decimal places."
-                : "The amount is in USD and is checked against the plan limits and your available USD balance. Expected yield is not guaranteed."}
-            </p>
+            {input !== "" && (!amountIsValid || !amountWithinPlanLimits) && (
+              <p
+                role="alert"
+                className="relative mt-2 text-left text-[10px] font-bold text-rose-700"
+              >
+                {!amountIsValid
+                  ? "Enter a positive USD amount with up to 2 decimal places."
+                  : `Amount must be between ${currency.format(minimumUsd)} and ${currency.format(maximumUsd)}.`}
+              </p>
+            )}
             <div className="relative mt-3">
               <button
                 type="button"
                 disabled={
-                  !amountIsValid ||
+                  !amountWithinPlanLimits ||
                   createInvestment.isPending
                 }
-                onClick={() => void invest(plan, input.asset, input.amount)}
+                onClick={() => void invest(plan, input)}
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-[11px] font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmittingThisPlan
                   ? "Opening…"
-                  : input.amount
-                  ? `Invest ${formatUsdInput(input.amount)}`
+                  : input
+                  ? `Invest ${formatUsdInput(input)}`
                     : "Invest"}
               </button>
             </div>
@@ -418,16 +367,18 @@ export default function InvestScreen() {
               <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
                 <tr>
                   {[
-                    "Plan / ticker",
+                    "Plan",
                     "Status",
-                    "Asset",
-                    "Amount (asset)",
-                    "Entry quote",
-                    "Current quote",
-                    "Maturity target (USD)",
-                    "Opened",
-                    "Matures",
-                    "Closed",
+                    "Wallet",
+                    "Amount (USD)",
+                    "Instrument",
+                    "Entry price",
+                    "Current price",
+                    "Net profit",
+                    "Maturity target",
+                    "ROI",
+                    "Started",
+                    "Ends",
                   ].map((label) => (
                     <th
                       key={label}
@@ -444,20 +395,18 @@ export default function InvestScreen() {
                     investment.status === "active"
                       ? "bg-emerald-50 text-emerald-700"
                       : "bg-slate-100 text-slate-600";
-                  const openedAt = investment.createdAt;
 
                   return (
                     <tr
-                      key={investment._id}
+                      key={investment.id}
                       className="text-slate-700 transition-colors hover:bg-slate-50"
                     >
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-900">
-                          {cleanDisplayName(investment.targetName)}
+                          {cleanDisplayName(investment.planName)}
                         </p>
                         <p className="mt-1 text-[10px] text-slate-500">
-                          {investment.ticker} ·{" "}
-                          {investment.targetSnapshot.durationDays} days
+                          {investment.planId}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -467,12 +416,17 @@ export default function InvestScreen() {
                           {investment.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-semibold">{investment.asset}</td>
+                      <td className="px-4 py-3 font-semibold">USDT</td>
                       <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
-                        {formatNativeAmount(investment.amount, investment.asset)}
+                        {formatUsdTarget(investment.amount)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold">
+                        {investment.marketSymbol}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                        {formatQuote(investment.entryPrice)}
+                        {formatQuote(
+                          investment.entryPrice ?? investment.initialPrice,
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                         <p>{formatQuote(investment.currentMarketPrice)}</p>
@@ -481,16 +435,19 @@ export default function InvestScreen() {
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
+                        {formatUsdTarget(investment.netProfit)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                         {formatUsdTarget(investment.maturityTarget)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(openedAt)}
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                        {investment.roi}%
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(investment.maturityDate)}
+                        {formatDate(investment.startDate)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(investment.closedAt)}
+                        {formatDate(investment.endDate)}
                       </td>
                     </tr>
                   );

@@ -8,6 +8,8 @@ export type AdminRow = {
   ticker?: string;
   entryPrice?: string;
   currentMarketPrice?: string;
+  netProfit?: string;
+  roi?: string;
   priceUpdatedAt?: string;
   maturityTarget?: string;
   network?: string;

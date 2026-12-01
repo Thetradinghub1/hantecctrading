@@ -1,10 +1,10 @@
 # Trade Lab API Response Reference
 
-Each endpoint below shows the HTTP success status and the JSON body in the format the frontend receives. Values are illustrative. Dates are ISO 8601 strings, IDs are UUID strings, and amounts and balances are decimal strings. Fields such as `updatedAt` can be absent where the record has never been updated.
+Each endpoint below shows the HTTP success status and the JSON body in the format the frontend receives. Values are illustrative. Dates are ISO 8601 strings, IDs are UUID strings, and monetary fields are decimal strings unless the endpoint contract specifies a numeric amount. Fields such as `updatedAt` can be absent where the record has never been updated.
 
 Paginated endpoints return `data` and `pagination`. The examples show one result on page 1. An empty result set has `data: []`, `total: 0`, and `totalPages: 0`.
 
-The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment inputs instead use `amount` in the selected native asset. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment `asset` selects the wallet currency, while copy-trade `asset` selects a market and deposit/withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
+The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment requests use a numeric USD `amount` debited from the user's USDT wallet. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Copy-trade `asset` selects a market and deposit/withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
 
 Send `X-App-Request: sandbox` with mutations. The browser uses the HTTP-only `lab_access` and `lab_refresh` cookies for session handling. Enable credentialed requests where needed.
 
@@ -303,25 +303,20 @@ Requires an access cookie. Revokes sessions and clears both cookies.
 
 `recentTransactions` contains up to 10 ledger entries and can be `[]`. `pendingDeposits` is the USD total awaiting review. `pendingWithdrawals` is the USD total for pending and approved withdrawals awaiting completion. Both totals are decimal strings and return `"0.00"` when empty. The investment indicators are record counts. The balance fields are USD-denominated; `balance` is the shared available amount.
 
-### `GET /api/v1/market-tickers`
+### `GET /api/v1/market/price`
 
-Returns the public fixed simulation quotes as an array:
+Returns validated public market-price data, cached for five seconds:
 
 ```json
-[
-  {
-    "id": "42e00c89-1818-4a3b-8cf2-e7b9330f642b",
-    "symbol": "BTCUSD",
-    "name": "Bitcoin",
-    "rate": "58904.00",
-    "variance24h": "-1.65",
-    "createdAt": "2026-11-30T13:00:00.000Z",
-    "updatedAt": "2026-11-30T13:00:00.000Z"
-  }
-]
+{
+  "prices": {},
+  "changes": {},
+  "ticker": []
+}
 ```
 
-`rate` is a USD decimal string and `variance24h` is a signed percentage string; display the latter with a `%` suffix.
+The backend proxies the public market-price feed. `prices`, `changes`, and
+`ticker` retain the feed's site-facing response format.
 
 ### `GET /api/v1/wallets`
 
@@ -647,9 +642,8 @@ User request:
 
 ```json
 {
-  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
-  "asset": "USDT",
-  "amount": "1000.000000"
+  "planId": "elite1",
+  "amount": 100
 }
 ```
 
@@ -658,17 +652,17 @@ Admin request adds `userId`:
 ```json
 {
   "userId": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
-  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
-  "asset": "USDT",
-  "amount": "1000.000000"
+  "planId": "elite1",
+  "amount": 100
 }
 ```
 
-`targetId` and admin `userId` are UUIDs. `asset` is `BTC`, `ETH`, or `USDT`.
-`amount` is a positive native-asset decimal string, up to 8 decimals for BTC,
-18 for ETH, and 6 for USDT. Plan `assets` are plan categories/symbols and are
-not the wallet asset being debited. The backend converts the native amount at
-fixed demo prices and checks plan USD limits and available funds.
+`planId` is the active plan ID or a seeded-plan alias (`bronze`, `elite1`,
+`gold`, `pro4`, or `silver`). `amount` is a positive USD number with at most
+two decimal places. It is debited from the user's USDT wallet and checked
+against the plan's USD limits. Admin `userId` is the UUID of an active user.
+The backend obtains market, assets, ticker, trade direction, yield, and
+duration from the saved plan; clients do not send those plan fields.
 
 ### Investment response
 
@@ -682,71 +676,57 @@ substitute a fabricated price.
 
 ```json
 {
-  "_id": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
-  "createdAt": "2026-12-01T10:00:00.000Z",
-  "updatedAt": "2026-12-01T10:00:00.000Z",
+  "id": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
   "userId": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
-  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
-  "targetName": "Bronze",
-  "targetSnapshot": {
-    "_id": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
-    "createdAt": "2026-12-01T09:00:00.000Z",
-    "name": "Bronze",
-    "description": "Fictional forex allocation exercise.",
-    "durationDays": 7,
-    "minUsdCents": 100000,
-    "maxUsdCents": 499900,
-    "market": "FOREX",
-    "assets": ["Stocks", "Forex"],
-    "ticker": "EUR/USD",
-    "tradeType": "BUY",
-    "expectedYield": 12,
-    "active": true,
-    "updatedBy": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
-    "mode": "simulation"
-  },
-  "market": "FOREX",
-  "assets": ["Stocks", "Forex"],
-  "ticker": "EUR/USD",
-  "tradeType": "BUY",
-  "entryPrice": 1.08125,
-  "currentMarketPrice": 1.08125,
-  "priceUpdatedAt": "2026-12-01T10:00:00.000Z",
-  "maturityTarget": 1120,
-  "expectedYield": 12,
-  "positionId": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
-  "asset": "USDT",
-  "amount": "1000.000000",
+  "planId": "elite1",
+  "planName": "ELITE 1",
+  "amount": 100,
+  "roi": 10.5,
   "status": "active",
-  "mode": "simulation",
-  "maturityDate": "2026-12-08T10:00:00.000Z",
-  "closedAt": null,
-  "openedByAdminId": null
+  "startDate": "2026-12-01T10:00:00.000Z",
+  "endDate": "2026-12-08T10:00:00.000Z",
+  "netProfit": 0,
+  "initialPrice": 3644.49,
+  "assets": "XAUUSD",
+  "benchmark": "XAU",
+  "marketSymbol": "XAU/USD"
 }
 ```
 
-User investment lists are scoped to the signed-in user; admin lists are across
+The site-facing aliases (`id`, `planId`, `planName`, `amount`, `roi`,
+`startDate`, `endDate`, `netProfit`, `initialPrice`, `benchmark`, and
+`marketSymbol`) are returned alongside internal compatibility fields such as
+`_id`, `targetId`, `targetSnapshot`, `ticker`, `entryPrice`, and
+`currentMarketPrice`. `assets` may be a string in the site-facing response.
+User investment lists are scoped to the signed-in user; admin lists cover all
 users. Both use the standard `data`/`pagination` envelope. Open records use
 `status: "active"`; closed records use `status: "closed"` and include
-`closedAt`. `maturityDate` is creation time plus plan duration.
+`closedAt`. `endDate`/`maturityDate` is the creation time plus plan duration.
 
 `entryPrice` is the provider quote captured when the position opens.
 `currentMarketPrice` and `priceUpdatedAt` are refreshed by the API on
 investment detail, list, and close responses. Quotes are cached for up to five
-seconds per backend process. `maturityTarget` is the invested USD principal
-multiplied by `(1 + expectedYield / 100)`, rounded to cents using the backend's
-fixed demo conversion rates for BTC, ETH, and USDT.
+seconds per backend process. `initialPrice` aliases the opening quote.
+`netProfit` is computed for responses from entry price, current quote, trade
+direction, and USD position size; it is not stored. `maturityTarget` is the
+invested USD principal multiplied by `(1 + expectedYield / 100)` and rounded
+to cents using the backend's fixed demo conversion rates.
 
-`expectedYield` is a projection, not guaranteed or paid return. `floatingProfit`
-is not stored or returned; if displayed, calculate the price component from
-trade direction, position size, entry price, and current quote: for `BUY`,
-`(currentPrice - entryPrice) * quantity`; for `SELL`,
-`(entryPrice - currentPrice) * quantity`. Closing an investment returns only
-the original principal. Quote data does not execute trades or pay projected
-yield.
+`expectedYield` and its `roi` alias are projections, not guaranteed or paid
+returns. `floatingProfit` and `floatingProfitPercent` are computed for
+responses, not stored. Closing an investment returns only the original
+principal. Quote data does not execute trades or pay projected yield.
 
 The admin investment delete action sends no body. Its response status and body
 are not specified by the supplied investment contract.
+
+### Dashboard and market data
+
+`GET /api/v1/user/dashboard-data` returns the authenticated user's `user`,
+`investments`, `transactions`, `adminWallets`, and active `plans`, along with
+`totalInvested`, `lifetimeInvested`, and `activePositionCount`. Values in
+`plans[].id` can be used as `planId` when creating an investment. The existing
+`GET /api/v1/dashboard` response remains unchanged.
 
 ### `GET /api/v1/expert-traders`
 

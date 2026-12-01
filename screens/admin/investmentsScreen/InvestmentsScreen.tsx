@@ -22,17 +22,8 @@ const usdFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-function formatNativeAmount(value: string, asset: string) {
-  if (!value.trim() || !Number.isFinite(Number(value))) {
-    return "Amount unavailable";
-  }
-  const [whole, fraction] = value.split(".");
-  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const normalizedFraction = fraction?.replace(/0+$/, "");
-  return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
-}
-
-function formatDateTime(value: string) {
+function formatDateTime(value?: string) {
+  if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "—"
@@ -67,17 +58,21 @@ export default function InvestmentsScreen() {
   const close = useCloseInvestment();
   const deleteInvestment = useDeleteAdminInvestment();
   const rows: AdminRow[] = (investments.data?.data ?? []).map((investment) => ({
-    id: investment._id,
-    name: cleanDisplayName(investment.targetName),
-    amount: Number(investment.amount),
-    amountDisplay: formatNativeAmount(investment.amount, investment.asset),
-    asset: investment.asset,
-    ticker: investment.ticker,
-    entryPrice: formatQuote(investment.entryPrice),
+    id: investment.id,
+    name: cleanDisplayName(investment.planName),
+    amount: investment.amount,
+    amountDisplay: formatUsdTarget(investment.amount),
+    asset: "USDT",
+    ticker: investment.marketSymbol,
+    entryPrice: formatQuote(
+      investment.entryPrice ?? investment.initialPrice,
+    ),
     currentMarketPrice: formatQuote(investment.currentMarketPrice),
+    netProfit: formatUsdTarget(investment.netProfit),
+    roi: `${investment.roi}%`,
     priceUpdatedAt: formatDateTime(investment.priceUpdatedAt),
     maturityTarget: formatUsdTarget(investment.maturityTarget),
-    date: new Date(investment.createdAt).toLocaleDateString(),
+    date: new Date(investment.startDate).toLocaleDateString(),
     status: displayStatus(investment.status),
     detail: investment.userId,
   }));
@@ -92,10 +87,12 @@ export default function InvestmentsScreen() {
           { key: "id", label: "Investment ID" },
           { key: "detail", label: "User ID" },
           { key: "name", label: "Plan" },
-          { key: "asset", label: "Asset" },
+          { key: "asset", label: "Wallet" },
           { key: "ticker", label: "Ticker" },
           { key: "entryPrice", label: "Entry price" },
           { key: "currentMarketPrice", label: "Current price" },
+          { key: "netProfit", label: "Net profit" },
+          { key: "roi", label: "ROI" },
           { key: "priceUpdatedAt", label: "Price updated" },
           { key: "maturityTarget", label: "Maturity target (USD)" },
           { key: "amount", label: "Amount" },

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
+  Activity,
   ArrowDownLeft,
   ArrowDownRight,
   ArrowDownToLine,
@@ -13,7 +14,12 @@ import {
   ChartNoAxesCombined,
   Clock3,
   Minus,
+  Scale,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useUserDashboard } from "@/features/dashboard/hooks";
 import { useWallets } from "@/features/wallets/hooks";
 import { useAuthStore } from "@/features/auth/store";
@@ -22,6 +28,10 @@ import type { MarketTicker } from "@/features/market/types";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
 import TradingDeskSection from "./TradingDeskSection";
+
+/* -------------------------------------------------------------------------- */
+/*  Helpers                                                                   */
+/* -------------------------------------------------------------------------- */
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -54,6 +64,206 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled: "bg-slate-100 text-slate-600",
   closed: "bg-slate-100 text-slate-600",
 };
+
+/* -------------------------------------------------------------------------- */
+/*  Portfolio cards: Equity, Total invested, Floating profit                  */
+/* -------------------------------------------------------------------------- */
+
+function MetricCard({
+  icon: Icon,
+  iconClass,
+  title,
+  subtitle,
+  badge,
+  children,
+  footer,
+}: {
+  icon: LucideIcon;
+  iconClass: string;
+  title: string;
+  subtitle: string;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <article className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconClass}`}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              {title}
+            </h3>
+            <p className="text-[11px] text-slate-500">{subtitle}</p>
+          </div>
+        </div>
+        {badge}
+      </div>
+
+      <div className="mt-3">{children}</div>
+      {footer ? <div className="mt-auto pt-3">{footer}</div> : null}
+    </article>
+  );
+}
+
+/** Big dollar amount with the sign and cents styled separately. */
+function BigAmount({ value, className }: { value: number; className?: string }) {
+  const [whole, cents] = Math.abs(value).toFixed(2).split(".");
+  return (
+    <p className={`tabular-nums ${className ?? "text-slate-950"}`}>
+      <span className="text-sm font-medium opacity-60">
+        {value < 0 ? "-" : ""}$
+      </span>{" "}
+      <span className="text-2xl font-bold tracking-tight">
+        {Number(whole).toLocaleString("en-US")}
+      </span>
+      <span className="text-sm font-semibold opacity-60">.{cents}</span>
+    </p>
+  );
+}
+
+function PortfolioPanels({
+  freeMargin,
+  invested,
+  pnl,
+  openPositions,
+}: {
+  freeMargin: number | null;
+  invested: number | null;
+  pnl: number | null;
+  openPositions: number | null;
+}) {
+  const free = freeMargin ?? 0;
+  const inv = invested ?? 0;
+  const pl = pnl ?? 0;
+  const equity = free + inv + pl;
+  const pct = inv > 0 ? (pl / inv) * 100 : 0;
+  const investedShare =
+    equity > 0 ? Math.min(100, Math.max(0, (inv / equity) * 100)) : 0;
+
+  const negative = pl < 0;
+  const flat = pl === 0;
+  const pnlTone = flat
+    ? "text-slate-950"
+    : negative
+      ? "text-rose-600"
+      : "text-emerald-600";
+  const pnlIconBox = flat
+    ? "bg-slate-100 text-slate-600"
+    : negative
+      ? "bg-rose-100 text-rose-700"
+      : "bg-emerald-100 text-emerald-700";
+  const TrendIcon = negative ? TrendingDown : TrendingUp;
+
+  return (
+    <section
+      aria-label="Portfolio overview"
+      className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3"
+    >
+      {/* Equity */}
+      <MetricCard
+        icon={Scale}
+        iconClass="bg-blue-100 text-blue-700"
+        title="Equity"
+        subtitle="Total account value"
+        badge={
+          <span className="rounded-full border border-slate-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
+            NET
+          </span>
+        }
+        footer={
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
+            <span className="text-slate-500">Free margin</span>
+            <span className="font-semibold tabular-nums text-amber-600">
+              {formatUsd(freeMargin)}
+            </span>
+          </div>
+        }
+      >
+        <BigAmount value={equity} />
+      </MetricCard>
+
+      {/* Total invested */}
+      <MetricCard
+        icon={Wallet}
+        iconClass="bg-violet-100 text-violet-700"
+        title="Total invested"
+        subtitle="Capital in open positions"
+        footer={
+          <div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500">Share of equity</span>
+              <span className="font-semibold tabular-nums text-slate-700">
+                {investedShare.toFixed(1)}%
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-violet-500"
+                style={{ width: `${investedShare}%` }}
+              />
+            </div>
+          </div>
+        }
+      >
+        <BigAmount value={inv} />
+      </MetricCard>
+
+      {/* Floating profit */}
+      <MetricCard
+        icon={Activity}
+        iconClass={pnlIconBox}
+        title="Floating profit"
+        subtitle="Live unrealised gain/loss"
+        badge={
+          <span className="flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                flat ? "bg-slate-400" : negative ? "bg-rose-500" : "bg-emerald-500"
+              }`}
+            />
+            LIVE
+          </span>
+        }
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-slate-50 px-3 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-slate-500">
+                % change
+              </p>
+              <p className={`mt-0.5 text-sm font-bold tabular-nums ${pnlTone}`}>
+                {pct > 0 ? "+" : ""}
+                {pct.toFixed(2)}%
+              </p>
+            </div>
+            <div className="rounded-lg bg-slate-50 px-3 py-1.5">
+              <p className="text-[10px] uppercase tracking-wide text-slate-500">
+                Open positions
+              </p>
+              <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-950">
+                {openPositions ?? "—"}
+              </p>
+            </div>
+          </div>
+        }
+      >
+        <div className={`flex items-center gap-2 ${pnlTone}`}>
+          <BigAmount value={pl} className={pnlTone} />
+          {!flat && <TrendIcon className="h-5 w-5" aria-hidden="true" />}
+        </div>
+      </MetricCard>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Market snapshot                                                           */
+/* -------------------------------------------------------------------------- */
 
 function MarketStrip() {
   const { data, isPending, error } = useMarketTickers();
@@ -136,6 +346,10 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Screen                                                                    */
+/* -------------------------------------------------------------------------- */
+
 export default function DashboardScreen() {
   const shouldReduceMotion = useReducedMotion();
   const dashboard = useUserDashboard();
@@ -157,6 +371,13 @@ export default function DashboardScreen() {
 
   const data = dashboard.data;
   if (!data) return null;
+
+  // NOTE: `floatingPnl` and `openPositions` are assumed field names on the
+  // dashboard payload. Rename them to match your API / update the type.
+  const { floatingPnl, openPositions } = data as typeof data & {
+    floatingPnl?: string | number | null;
+    openPositions?: string | number | null;
+  };
 
   const balance = toNumber(wallets.data?.balance);
   const balanceLabel = wallets.isPending
@@ -238,8 +459,17 @@ export default function DashboardScreen() {
         </div>
       </header>
 
+      {/* Equity = free margin + total invested + floating P&L */}
+      <PortfolioPanels
+        freeMargin={balance}
+        invested={toNumber(data.activeInvestments)}
+        pnl={toNumber(floatingPnl)}
+        openPositions={toNumber(openPositions)}
+      />
+
       <MarketStrip />
 
+      {/* Active investments, pending deposits and withdrawals on one row */}
       <section
         className="grid gap-3 sm:grid-cols-3"
         aria-label="Account summary"

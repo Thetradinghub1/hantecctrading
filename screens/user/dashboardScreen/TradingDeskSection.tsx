@@ -56,16 +56,6 @@ function formatAmount(value?: string | number | null) {
   return amount === null ? "—" : `${usd.format(amount)} USD`;
 }
 
-function formatNativeAmount(value: string | undefined, asset: string) {
-  if (!value || !/^\d+(?:\.\d+)?$/.test(value) || !/[1-9]/.test(value)) {
-    return "—";
-  }
-  const [whole, fraction] = value.split(".");
-  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const normalizedFraction = fraction?.replace(/0+$/, "");
-  return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
-}
-
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
@@ -153,14 +143,15 @@ function PositionTable({
               "Investment",
               "Plan / assets",
               "Ticker",
-              "Asset",
-              "Investment amount",
+              "Wallet",
+              "Amount (USD)",
               "Entry price",
               "Current price",
+              "Net profit",
               "Maturity target",
-              "Expected yield",
-              "Opened",
-              "Matures",
+              "ROI",
+              "Started",
+              "Ends",
             ].map((label) => (
               <th key={label} className="whitespace-nowrap px-4 py-3 font-semibold">
                 {label}
@@ -171,16 +162,31 @@ function PositionTable({
         <tbody className="divide-y divide-slate-100">
           {positions.map((position) => {
             const tradeType =
-              position.tradeType ?? position.targetSnapshot.tradeType;
-            const market = position.market ?? position.targetSnapshot.market;
-            const assets =
-              position.assets ?? position.targetSnapshot.assets ?? [];
-            const expectedYield =
-              position.expectedYield ?? position.targetSnapshot.expectedYield;
+              position.tradeType ?? position.targetSnapshot?.tradeType ?? "—";
+            const market =
+              position.market ??
+              position.benchmark ??
+              position.targetSnapshot?.market ??
+              "—";
+            const planName =
+              position.planName ??
+              position.targetName ??
+              position.targetSnapshot?.name ??
+              "Investment";
+            const assets = Array.isArray(position.assets)
+              ? position.assets.join(", ")
+              : position.assets ||
+                position.targetSnapshot?.assets.join(", ") ||
+                "";
+            const roi =
+              position.roi ??
+              position.expectedYield ??
+              position.targetSnapshot?.expectedYield ??
+              0;
 
             return (
               <tr
-                key={position._id}
+                key={position.id}
                 className="bg-white transition-colors hover:bg-slate-50"
               >
                 <td className="px-4 py-3">
@@ -197,11 +203,11 @@ function PositionTable({
                 </td>
                 <td className="px-4 py-3 text-slate-600">
                   <p className="font-semibold text-slate-800">
-                    {position.targetName}
+                    {planName}
                   </p>
-                  {assets.length > 0 && (
+                  {assets && (
                     <p className="mt-1 text-[10px] text-slate-500">
-                      {assets.join(", ")}
+                      {assets}
                     </p>
                   )}
                 </td>
@@ -209,13 +215,15 @@ function PositionTable({
                   {position.ticker}
                 </td>
                 <td className="px-4 py-3 font-semibold text-slate-700">
-                  {position.asset}
+                  USDT
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
-                  {formatNativeAmount(position.amount, position.asset)}
+                  {formatAmount(position.amount)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  {formatQuote(position.entryPrice)}
+                  {formatQuote(
+                    position.entryPrice ?? position.initialPrice,
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                   <p>{formatQuote(position.currentMarketPrice)}</p>
@@ -223,17 +231,26 @@ function PositionTable({
                     Updated {formatDateTime(position.priceUpdatedAt)}
                   </p>
                 </td>
+                <td
+                  className={`whitespace-nowrap px-4 py-3 font-semibold tabular-nums ${
+                    position.netProfit >= 0
+                      ? "text-emerald-700"
+                      : "text-rose-700"
+                  }`}
+                >
+                  {formatAmount(position.netProfit)}
+                </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                   {formatUsdTarget(position.maturityTarget)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  {expectedYield}%
+                  {roi}%
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                  {formatDate(position.createdAt)}
+                  {formatDate(position.startDate)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                  {formatDate(position.maturityDate)}
+                  {formatDate(position.endDate)}
                 </td>
               </tr>
             );
@@ -596,29 +613,28 @@ export default function TradingDeskSection() {
               <div className="space-y-2">
                 {currentPositions.slice(0, 3).map((position) => (
                   <article
-                    key={position._id}
+                    key={position.id}
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-[10px] font-bold text-slate-900">
-                        {position.targetName}
+                        {position.planName}
                       </p>
                       <p className="mt-1 text-[9px] text-slate-500">
-                        {position.market ?? position.targetSnapshot.market} ·{" "}
-                        {position.tradeType ?? position.targetSnapshot.tradeType} ·{" "}
-                        {position.ticker}
+                        {position.benchmark} · {position.marketSymbol}
                       </p>
                       <p className="mt-1 text-[9px] tabular-nums text-slate-600">
                         {formatQuote(position.currentMarketPrice)}{" "}
                         <span className="text-slate-400">
-                          · entry {formatQuote(position.entryPrice)}
+                          · entry{" "}
+                          {formatQuote(
+                            position.entryPrice ?? position.initialPrice,
+                          )}
                         </span>
                       </p>
                     </div>
                     <p className="shrink-0 text-xs font-bold tabular-nums text-blue-700">
-                      {position.expectedYield ??
-                        position.targetSnapshot.expectedYield}
-                      % projected
+                      {position.roi}% ROI
                     </p>
                   </article>
                 ))}
@@ -643,8 +659,8 @@ export default function TradingDeskSection() {
                 shared USD balance.
               </li>
               <li>
-                Investments open immediately and move the native-asset amount
-                into invested funds.
+                Investments open immediately and debit the USD amount from
+                your USDT wallet.
               </li>
               <li>
                 Withdrawals reserve funds while pending; rejected requests
