@@ -40,10 +40,6 @@ const navGroups = [
         href: "/admin/investment-plans",
         icon: ChartNoAxesCombined,
       },
-      {
-        href: "/admin/market",
-        icon: Activity,
-      },
       { label: "Copy trading", href: "/admin/copy-trading", icon: TrendingUp },
     ],
   },

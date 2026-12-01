@@ -22,14 +22,12 @@ export default function UsersScreen() {
   } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ fullName: "", phoneNumber: "" });
-  const [userNameEdit, setUserNameEdit] = useState<{
+  const [adminUserEdit, setAdminUserEdit] = useState<{
     id: string;
     name: string;
-  } | null>(null);
-  const [balanceEdit, setBalanceEdit] = useState<{
-    id: string;
-    name: string;
+    initialName: string;
     balance: string;
+    initialBalance: string;
     reason: string;
   } | null>(null);
   const users = useAdminUsers({ page });
@@ -39,6 +37,8 @@ export default function UsersScreen() {
   const updateUser = useUpdateProfile();
   const currentUser = useAuthStore((state) => state.user);
   const currentUserId = currentUser?._id ?? currentUser?.id;
+  const adminUserEditPending =
+    updateAdminUserName.isPending || setUserBalance.isPending;
   const rows: AdminRow[] = (users.data?.data ?? []).map((user) => ({
     id: user._id,
     name: user.fullName,
@@ -85,7 +85,7 @@ export default function UsersScreen() {
         }
         deleteBeforeEdit
         editActionLabel={(row) => {
-          if (row.type === "user") return "Edit name";
+          if (row.type === "user") return "Edit user";
           return currentUserId && row.id === currentUserId
             ? "Edit profile"
             : null;
@@ -97,7 +97,15 @@ export default function UsersScreen() {
             );
             if (!user) return;
             updateAdminUserName.reset();
-            setUserNameEdit({ id: user._id, name: user.fullName });
+            setUserBalance.reset();
+            setAdminUserEdit({
+              id: user._id,
+              name: user.fullName,
+              initialName: user.fullName,
+              balance: user.balance ?? "",
+              initialBalance: user.balance ?? "",
+              reason: "",
+            });
             return;
           }
           if (!currentUser || !currentUserId || row.id !== currentUserId) return;
@@ -107,22 +115,6 @@ export default function UsersScreen() {
             phoneNumber: currentUser.phoneNumber ?? "",
           });
           setEditOpen(true);
-        }}
-        balanceActionLabel={(row) =>
-          row.type === "user" ? "Edit balance" : null
-        }
-        onBalanceAction={(row) => {
-          const user = users.data?.data.find(
-            (candidate) => candidate._id === row.id && candidate.role === "user",
-          );
-          if (!user) return;
-          setUserBalance.reset();
-          setBalanceEdit({
-            id: user._id,
-            name: user.fullName,
-            balance: user.balance ?? "",
-            reason: "",
-          });
         }}
         deleteActionLabel={(row) => (row.type === "admin" ? null : "Delete")}
         deleteAction={(row) => {
@@ -344,41 +336,45 @@ export default function UsersScreen() {
             </div>,
             document.body,
           )}
-      {userNameEdit &&
+      {adminUserEdit &&
         typeof document !== "undefined" &&
         createPortal(
           <div
             className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
-              if (
-                event.target === event.currentTarget &&
-                !updateAdminUserName.isPending
-              ) {
-                setUserNameEdit(null);
+              if (event.target === event.currentTarget && !adminUserEditPending) {
+                setAdminUserEdit(null);
                 updateAdminUserName.reset();
+                setUserBalance.reset();
               }
             }}
           >
             <section
               role="dialog"
               aria-modal="true"
-              aria-labelledby="edit-admin-user-name-title"
+              aria-labelledby="edit-admin-user-title"
               className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl"
             >
               <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
-                <h2
-                  id="edit-admin-user-name-title"
-                  className="text-base font-semibold text-slate-900"
-                >
-                  Edit {userNameEdit.name}&apos;s name
-                </h2>
+                <div>
+                  <h2
+                    id="edit-admin-user-title"
+                    className="text-base font-semibold text-slate-900"
+                  >
+                    Edit user
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Update {adminUserEdit.name}&apos;s profile and available balance.
+                  </p>
+                </div>
                 <button
                   type="button"
-                  aria-label="Close name editor"
-                  disabled={updateAdminUserName.isPending}
+                  aria-label="Close user editor"
+                  disabled={adminUserEditPending}
                   onClick={() => {
-                    setUserNameEdit(null);
+                    setAdminUserEdit(null);
                     updateAdminUserName.reset();
+                    setUserBalance.reset();
                   }}
                   className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
                 >
@@ -389,13 +385,28 @@ export default function UsersScreen() {
                 className="grid gap-3 p-4"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  if (!userNameEdit) return;
+                  if (!adminUserEdit) return;
+                  const name = adminUserEdit.name.trim();
+                  const balance = adminUserEdit.balance.trim();
+                  const reason = adminUserEdit.reason.trim();
                   try {
-                    await updateAdminUserName.mutateAsync({
-                      id: userNameEdit.id,
-                      fullName: userNameEdit.name.trim(),
-                    });
-                    setUserNameEdit(null);
+                    if (name !== adminUserEdit.initialName) {
+                      await updateAdminUserName.mutateAsync({
+                        id: adminUserEdit.id,
+                        fullName: name,
+                      });
+                      setAdminUserEdit((current) =>
+                        current ? { ...current, initialName: name } : current,
+                      );
+                    }
+                    if (balance !== adminUserEdit.initialBalance) {
+                      await setUserBalance.mutateAsync({
+                        id: adminUserEdit.id,
+                        balance,
+                        ...(reason ? { reason } : {}),
+                      });
+                    }
+                    setAdminUserEdit(null);
                   } catch {
                     // Keep the dialog open and show the API error.
                   }
@@ -406,17 +417,56 @@ export default function UsersScreen() {
                   <input
                     required
                     maxLength={120}
-                    value={userNameEdit.name}
+                    disabled={adminUserEditPending}
+                    value={adminUserEdit.name}
                     onChange={(event) =>
-                      setUserNameEdit((current) =>
+                      setAdminUserEdit((current) =>
                         current
                           ? { ...current, name: event.target.value }
                           : current,
                       )
                     }
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
                   />
                 </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Available balance (USD)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    inputMode="decimal"
+                    disabled={adminUserEditPending}
+                    value={adminUserEdit.balance}
+                    onChange={(event) =>
+                      setAdminUserEdit((current) =>
+                        current
+                          ? { ...current, balance: event.target.value }
+                          : current,
+                      )
+                    }
+                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Balance change reason (optional)
+                  <input
+                    disabled={adminUserEditPending}
+                    value={adminUserEdit.reason}
+                    onChange={(event) =>
+                      setAdminUserEdit((current) =>
+                        current
+                          ? { ...current, reason: event.target.value }
+                          : current,
+                      )
+                    }
+                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                  />
+                </label>
+                <p className="text-[11px] leading-5 text-slate-500">
+                  Reserved and invested balances will remain unchanged.
+                </p>
                 {updateAdminUserName.error && (
                   <p
                     role="alert"
@@ -425,13 +475,22 @@ export default function UsersScreen() {
                     {updateAdminUserName.error.message}
                   </p>
                 )}
+                {setUserBalance.error && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
+                  >
+                    {setUserBalance.error.message}
+                  </p>
+                )}
                 <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    disabled={updateAdminUserName.isPending}
+                    disabled={adminUserEditPending}
                     onClick={() => {
-                      setUserNameEdit(null);
+                      setAdminUserEdit(null);
                       updateAdminUserName.reset();
+                      setUserBalance.reset();
                     }}
                     className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
                   >
@@ -439,152 +498,16 @@ export default function UsersScreen() {
                   </button>
                   <button
                     type="submit"
-                    disabled={updateAdminUserName.isPending}
+                    disabled={adminUserEditPending}
                     className="inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
                   >
-                    {updateAdminUserName.isPending && (
+                    {adminUserEditPending && (
                       <LoaderCircle size={13} className="animate-spin" />
                     )}
-                    {updateAdminUserName.isPending ? "Saving…" : "Save name"}
+                    {adminUserEditPending ? "Saving…" : "Save changes"}
                   </button>
                 </div>
               </form>
-            </section>
-          </div>,
-          document.body,
-        )}
-      {balanceEdit &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
-            onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              !setUserBalance.isPending
-            ) {
-              setBalanceEdit(null);
-              setUserBalance.reset();
-            }
-            }}
-          >
-            <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-user-balance-title"
-            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            >
-            <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
-              <div>
-                <h2
-                  id="edit-user-balance-title"
-                  className="text-base font-semibold text-slate-900"
-                >
-                  Edit {balanceEdit.name}&apos;s balance
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Set the available balance in USD.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close balance editor"
-                disabled={setUserBalance.isPending}
-                onClick={() => {
-                  setBalanceEdit(null);
-                  setUserBalance.reset();
-                }}
-                className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <form
-              className="grid gap-3 p-4"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!balanceEdit) return;
-                const reason = balanceEdit.reason.trim();
-                try {
-                  await setUserBalance.mutateAsync({
-                    id: balanceEdit.id,
-                    balance: balanceEdit.balance.trim(),
-                    ...(reason ? { reason } : {}),
-                  });
-                  setBalanceEdit(null);
-                } catch {
-                  // Keep the dialog open and show the API error.
-                }
-              }}
-            >
-              <label className="text-xs font-semibold text-slate-700">
-                Available balance (USD)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  inputMode="decimal"
-                  value={balanceEdit.balance}
-                  onChange={(event) =>
-                    setBalanceEdit((current) =>
-                      current
-                        ? { ...current, balance: event.target.value }
-                        : current,
-                    )
-                  }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Reason (optional)
-                <input
-                  value={balanceEdit.reason}
-                  onChange={(event) =>
-                    setBalanceEdit((current) =>
-                      current
-                        ? { ...current, reason: event.target.value }
-                        : current,
-                    )
-                  }
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
-              </label>
-              <p className="text-[11px] leading-5 text-slate-500">
-                Reserved and invested balances will remain unchanged.
-              </p>
-              {setUserBalance.error && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
-                >
-                  {setUserBalance.error.message}
-                </p>
-              )}
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={setUserBalance.isPending}
-                  onClick={() => {
-                    setBalanceEdit(null);
-                    setUserBalance.reset();
-                  }}
-                  className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={setUserBalance.isPending}
-                  className="inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {setUserBalance.isPending && (
-                    <LoaderCircle size={13} className="animate-spin" />
-                  )}
-                  {setUserBalance.isPending ? "Saving…" : "Save balance"}
-                </button>
-              </div>
-            </form>
             </section>
           </div>,
           document.body,
