@@ -244,6 +244,8 @@ export default function AdminResourceTable({
                     {column.key === "amount"
                       ? row.amount === null
                         ? "—"
+                        : row.amountDisplay
+                          ? row.amountDisplay
                         : typeof row.amount === "number" &&
                             Number.isFinite(row.amount)
                           ? usdFormat.format(row.amount)

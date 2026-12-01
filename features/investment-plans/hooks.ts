@@ -32,6 +32,8 @@ export interface AdminInvestmentPlanInput {
   maxUsdCents: number;
   market: string;
   assets: string[];
+  tradeType: "BUY" | "SELL";
+  expectedYield: number;
   active: boolean;
 }
 
@@ -54,8 +56,10 @@ export function useCreateInvestmentPlan() {
     mutationFn: async (input: AdminInvestmentPlanInput) =>
       (await api.post<InvestmentPlan>("/api/v1/admin/investment-plans", input))
         .data,
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] });
+      qc.invalidateQueries({ queryKey: ["investment-plans"] });
+    },
   });
 }
 
@@ -72,8 +76,10 @@ export function useUpdateInvestmentPlan() {
           input,
         )
       ).data,
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] });
+      qc.invalidateQueries({ queryKey: ["investment-plans"] });
+    },
   });
 }
 
@@ -81,8 +87,14 @@ export function useDeleteInvestmentPlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) =>
-      (await api.delete(`/api/v1/admin/investment-plans/${id}`)).data,
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] }),
+      (
+        await api.delete<InvestmentPlan>(
+          `/api/v1/admin/investment-plans/${id}`,
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "investment-plans"] });
+      qc.invalidateQueries({ queryKey: ["investment-plans"] });
+    },
   });
 }

@@ -29,6 +29,8 @@ type PlanForm = {
   maxUsd: string;
   market: string;
   assets: string;
+  tradeType: "BUY" | "SELL";
+  expectedYield: string;
   active: boolean;
 };
 
@@ -40,6 +42,8 @@ const emptyForm: PlanForm = {
   maxUsd: "",
   market: "",
   assets: "",
+  tradeType: "BUY",
+  expectedYield: "",
   active: true,
 };
 
@@ -66,6 +70,8 @@ const PLAN_ASSETS = [
   "UNI",
 ];
 
+const PLAN_MARKETS = ["FOREX", "CRYPTO", "STOCKS", "COMMODITIES", "INDICES"];
+
 // The API rejects plans with more than 10 assets.
 const MAX_PLAN_ASSETS = 10;
 
@@ -78,6 +84,8 @@ function toForm(plan: InvestmentPlan): PlanForm {
     maxUsd: String(plan.maxUsdCents / 100),
     market: plan.market,
     assets: plan.assets.join(", "),
+    tradeType: plan.tradeType,
+    expectedYield: String(plan.expectedYield),
     active: plan.active,
   };
 }
@@ -97,11 +105,13 @@ export default function InvestmentPlansScreen() {
   const update = useUpdateInvestmentPlan();
   const remove = useDeleteInvestmentPlan();
   const [form, setForm] = useState<PlanForm>(emptyForm);
-  const [assetSelectionError, setAssetSelectionError] = useState("");
+  const [formValidationError, setFormValidationError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [assetMenuOpen, setAssetMenuOpen] = useState(false);
+  const [marketMenuOpen, setMarketMenuOpen] = useState(false);
   const assetMenuRef = useRef<HTMLDivElement>(null);
+  const marketMenuRef = useRef<HTMLDivElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<InvestmentPlan | null>(null);
   const [showInactive, setShowInactive] = useState(false);
 
@@ -110,8 +120,9 @@ export default function InvestmentPlansScreen() {
     update.reset();
     setEditingId(null);
     setForm(emptyForm);
-    setAssetSelectionError("");
+    setFormValidationError("");
     setAssetMenuOpen(false);
+    setMarketMenuOpen(false);
     setFormOpen(true);
   }
 
@@ -120,29 +131,96 @@ export default function InvestmentPlansScreen() {
     update.reset();
     setEditingId(plan._id);
     setForm(toForm(plan));
-    setAssetSelectionError("");
+    setFormValidationError("");
     setAssetMenuOpen(false);
+    setMarketMenuOpen(false);
     setFormOpen(true);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markets = form.market
+      .split(",")
+      .map((market) => market.trim())
+      .filter(Boolean);
     const assets = form.assets
       .split(",")
       .map((asset) => asset.trim())
       .filter(Boolean);
     if (assets.length === 0) {
-      setAssetSelectionError("Select at least one supported asset.");
+      setFormValidationError("Select at least one supported asset.");
+      return;
+    }
+    if (assets.length > MAX_PLAN_ASSETS) {
+      setFormValidationError(`Choose no more than ${MAX_PLAN_ASSETS} assets.`);
+      return;
+    }
+    if (
+      assets.some((asset) => asset.length > 40) ||
+      !form.name.trim() ||
+      form.name.trim().length > 120 ||
+      !form.description.trim() ||
+      form.description.trim().length > 1000 ||
+      markets.length === 0 ||
+      markets.join(", ").length > 120
+    ) {
+      setFormValidationError(
+        "Enter a plan name, description, at least one market, and asset values within the allowed lengths.",
+      );
+      return;
+    }
+    if (
+      !/^\d+(?:\.\d{1,2})?$/.test(form.minUsd.trim()) ||
+      !/^\d+(?:\.\d{1,2})?$/.test(form.maxUsd.trim())
+    ) {
+      setFormValidationError("USD limits can have no more than two decimals.");
+      return;
+    }
+    const minUsd = Number(form.minUsd);
+    const maxUsd = Number(form.maxUsd);
+    const durationDays = Number(form.durationDays);
+    if (
+      !Number.isInteger(durationDays) ||
+      durationDays < 1 ||
+      durationDays > 3650
+    ) {
+      setFormValidationError("Duration must be a whole number from 1 to 3650.");
+      return;
+    }
+    if (
+      !Number.isFinite(minUsd) ||
+      !Number.isFinite(maxUsd) ||
+      minUsd < 0 ||
+      maxUsd < minUsd ||
+      maxUsd <= 0 ||
+      maxUsd > 1_000_000_000
+    ) {
+      setFormValidationError(
+        "Enter valid USD limits; maximum must be at least minimum and no more than $1,000,000,000.",
+      );
+      return;
+    }
+    const expectedYield = Number(form.expectedYield);
+    if (
+      !form.expectedYield.trim() ||
+      !Number.isFinite(expectedYield) ||
+      expectedYield < 0
+    ) {
+      setFormValidationError(
+        "Expected yield must be a non-negative finite number.",
+      );
       return;
     }
     const input = {
       name: form.name.trim(),
       description: form.description.trim(),
-      durationDays: Number(form.durationDays),
-      minUsdCents: Math.round(Number(form.minUsd) * 100),
-      maxUsdCents: Math.round(Number(form.maxUsd) * 100),
-      market: form.market.trim(),
+      durationDays,
+      minUsdCents: Math.round(minUsd * 100),
+      maxUsdCents: Math.round(maxUsd * 100),
+      market: markets.join(", "),
       assets,
+      tradeType: form.tradeType,
+      expectedYield,
       active: form.active,
     };
     try {
@@ -151,7 +229,7 @@ export default function InvestmentPlansScreen() {
       setFormOpen(false);
       setEditingId(null);
       setForm(emptyForm);
-      setAssetSelectionError("");
+      setFormValidationError("");
     } catch {
       // Keep the modal open and show the API error.
     }
@@ -184,6 +262,8 @@ export default function InvestmentPlansScreen() {
       maxUsdCents: plan.maxUsdCents,
       market: plan.market,
       assets: plan.assets,
+      tradeType: plan.tradeType,
+      expectedYield: plan.expectedYield,
       active: true,
     });
   }
@@ -195,25 +275,42 @@ export default function InvestmentPlansScreen() {
     .map((asset) => asset.trim())
     .filter(Boolean);
   const assetOptions = [...new Set([...PLAN_ASSETS, ...selectedAssets])];
+  const selectedMarkets = form.market
+    .split(",")
+    .map((market) => market.trim())
+    .filter(Boolean);
+  const marketOptions = [...new Set([...PLAN_MARKETS, ...selectedMarkets])];
 
   useEffect(() => {
-    if (!assetMenuOpen) return;
+    if (!assetMenuOpen && !marketMenuOpen) return;
     function closeOnOutsideClick(event: PointerEvent) {
-      if (!assetMenuRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (assetMenuOpen && !assetMenuRef.current?.contains(target)) {
         setAssetMenuOpen(false);
+      }
+      if (marketMenuOpen && !marketMenuRef.current?.contains(target)) {
+        setMarketMenuOpen(false);
       }
     }
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () =>
       document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [assetMenuOpen]);
+  }, [assetMenuOpen, marketMenuOpen]);
 
   function toggleAsset(asset: string) {
     const selected = new Set(selectedAssets);
     if (selected.has(asset)) selected.delete(asset);
     else if (selected.size < MAX_PLAN_ASSETS) selected.add(asset);
     setForm({ ...form, assets: Array.from(selected).join(", ") });
-    setAssetSelectionError("");
+    setFormValidationError("");
+  }
+
+  function toggleMarket(market: string) {
+    const selected = new Set(selectedMarkets);
+    if (selected.has(market)) selected.delete(market);
+    else selected.add(market);
+    setForm({ ...form, market: Array.from(selected).join(", ") });
+    setFormValidationError("");
   }
 
   return (
@@ -376,6 +473,9 @@ export default function InvestmentPlansScreen() {
                   </p>
                 </div>
               </div>
+              <p className="mt-2 text-xs text-slate-600">
+                {plan.tradeType} · Expected yield {plan.expectedYield}%
+              </p>
 
               <div className="mt-3">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
@@ -521,17 +621,80 @@ export default function InvestmentPlansScreen() {
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700">
-                Market
-                <input
+                Trade type
+                <select
                   required
-                  maxLength={120}
-                  value={form.market}
+                  value={form.tradeType}
                   onChange={(event) =>
-                    setForm({ ...form, market: event.target.value })
+                    setForm({
+                      ...form,
+                      tradeType: event.target.value as "BUY" | "SELL",
+                    })
                   }
-                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                >
+                  <option value="BUY">BUY</option>
+                  <option value="SELL">SELL</option>
+                </select>
               </label>
+              <div className="relative sm:col-span-2" ref={marketMenuRef}>
+                <p className="text-xs font-semibold text-slate-700">
+                  Markets
+                </p>
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={marketMenuOpen}
+                  onClick={() => {
+                    setMarketMenuOpen((open) => !open);
+                    setAssetMenuOpen(false);
+                  }}
+                  className="mt-1 flex h-8 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-normal text-slate-700 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                >
+                  <span>
+                    {selectedMarkets.length
+                      ? `${selectedMarkets.length} market${selectedMarkets.length === 1 ? "" : "s"} selected`
+                      : "Choose markets"}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {marketMenuOpen ? "Close" : "Select"}
+                  </span>
+                </button>
+                {marketMenuOpen && (
+                  <div
+                    role="group"
+                    aria-label="Markets"
+                    className="absolute inset-x-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                  >
+                    {marketOptions.map((market) => (
+                      <label
+                        key={market}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 hover:bg-blue-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedMarkets.includes(market)}
+                          onChange={() => toggleMarket(market)}
+                          className="h-3.5 w-3.5 accent-blue-600"
+                        />
+                        <span className="font-medium">{market}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {selectedMarkets.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {selectedMarkets.map((market) => (
+                      <span
+                        key={market}
+                        className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700"
+                      >
+                        {market}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
               <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
                 Description
                 <textarea
@@ -544,7 +707,7 @@ export default function InvestmentPlansScreen() {
                   className="mt-1 min-h-14 w-full rounded-lg border border-slate-200 p-2 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-700">
                 Duration (days)
                 <input
                   required
@@ -555,26 +718,29 @@ export default function InvestmentPlansScreen() {
                   onChange={(event) =>
                     setForm({ ...form, durationDays: event.target.value })
                   }
-                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
               <div className="relative" ref={assetMenuRef}>
-                <label className="text-xs font-semibold text-slate-700">
+                <p className="block text-xs font-semibold text-slate-700">
                   Supported assets (up to {MAX_PLAN_ASSETS})
-                </label>
+                </p>
                 <button
                   type="button"
                   aria-haspopup="true"
                   aria-expanded={assetMenuOpen}
-                  onClick={() => setAssetMenuOpen((open) => !open)}
+                  onClick={() => {
+                    setAssetMenuOpen((open) => !open);
+                    setMarketMenuOpen(false);
+                  }}
                   className="mt-1 flex h-8 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 text-left text-xs font-normal text-slate-700 outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
-                  <span>
+                  <span className="min-w-0 truncate whitespace-nowrap">
                     {selectedAssets.length
                       ? `${selectedAssets.length} asset${selectedAssets.length === 1 ? "" : "s"} selected`
-                      : "Choose supported assets"}
+                      : "Choose assets"}
                   </span>
-                  <span className="text-xs text-slate-400">
+                  <span className="shrink-0 text-xs text-slate-400">
                     {assetMenuOpen ? "Close" : "Select"}
                   </span>
                 </button>
@@ -629,11 +795,6 @@ export default function InvestmentPlansScreen() {
                     )}
                   </div>
                 )}
-                {assetSelectionError && (
-                  <p role="alert" className="mt-1 text-xs text-rose-600">
-                    {assetSelectionError}
-                  </p>
-                )}
               </div>
               <label className="text-xs font-semibold text-slate-700">
                 Minimum USD
@@ -641,6 +802,7 @@ export default function InvestmentPlansScreen() {
                   required
                   type="number"
                   min={0}
+                  max={1_000_000_000}
                   step="0.01"
                   value={form.minUsd}
                   onChange={(event) =>
@@ -655,6 +817,7 @@ export default function InvestmentPlansScreen() {
                   required
                   type="number"
                   min={0.01}
+                  max={1_000_000_000}
                   step="0.01"
                   value={form.maxUsd}
                   onChange={(event) =>
@@ -663,6 +826,28 @@ export default function InvestmentPlansScreen() {
                   className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Expected yield (%)
+                <input
+                  required
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={form.expectedYield}
+                  onChange={(event) =>
+                    setForm({ ...form, expectedYield: event.target.value })
+                  }
+                  className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </label>
+              {formValidationError && (
+                <p
+                  role="alert"
+                  className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700 sm:col-span-2"
+                >
+                  {formValidationError}
+                </p>
+              )}
               <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
                 <input
                   type="checkbox"

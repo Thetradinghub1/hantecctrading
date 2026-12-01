@@ -90,8 +90,7 @@ export function useDeleteAdminInvestment() {
   });
 }
 
-// Admin creates an investment on behalf of a user. Requires the backend to
-// expose POST /api/v1/admin/investments with { userId, targetId, asset, amountUSD }.
+// Admin creates an investment on behalf of a user using a native-asset amount.
 export function useAdminCreateInvestment() {
   const qc = useQueryClient();
   return useMutation({

@@ -8,10 +8,10 @@ export interface InvestmentPlan {
   maxUsdCents: number;
   market: string;
   assets: string[];
+  tradeType: "BUY" | "SELL";
+  expectedYield: number;
   active: boolean;
   updatedBy?: string;
+  updatedAt?: string;
   mode: "simulation";
-  direction?: "buy" | "sell";
-  expectedRoiPercent?: number;
-  referencePriceUSD?: string;
 }

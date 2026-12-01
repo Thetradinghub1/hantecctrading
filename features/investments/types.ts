@@ -2,7 +2,7 @@ import type { Asset } from "@/features/wallets/types";
 export interface InvestmentInput {
   targetId: string;
   asset: Asset;
-  amountUSD: string;
+  amount: string;
 }
 import type { InvestmentPlan } from "@/features/investment-plans/types";
 export interface Investment {
@@ -13,26 +13,21 @@ export interface Investment {
   targetId: string;
   targetName: string;
   targetSnapshot: InvestmentPlan;
+  market: string;
+  assets: string[];
+  tradeType: "BUY" | "SELL";
+  expectedYield: number;
   asset: Asset;
-  amount?: string;
-  amountUSD?: string;
-  status: "pending" | "open" | "active" | "closed";
+  amount: string;
+  status: "active" | "closed";
   mode: "simulation";
-  maturityDate: string | null;
+  maturityDate: string;
   closedAt?: string | null;
-  name?: string;
-  direction?: "buy" | "sell";
-  assets?: string[];
-  expectedRoiPercent?: number | null;
-  entryPriceUSD?: string | null;
-  maturityTargetUSD?: string | null;
-  entryDate?: string | null;
-  positionId?: string;
-  currentMarketPriceUSD?: string | null;
-  floatingProfitUSD?: string | null;
-  openedAt?: string | null;
-  openedByAdminId?: string | null;
-  closureReason?: string;
+  entryPrice?: number;
+  currentMarketPrice?: number;
+  maturityTarget?: number;
+  positionId: string;
+  openedByAdminId: string | null;
 }
 
 export interface AdminInvestmentInput extends InvestmentInput {

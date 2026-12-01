@@ -4,13 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowDownToLine,
-  ArrowDownRight,
   ArrowUpFromLine,
-  ArrowUpRight,
   ChartNoAxesCombined,
   CircleHelp,
   LoaderCircle,
-  Minus,
   ShieldCheck,
 } from "lucide-react";
 import { useMarketTickers } from "@/features/market/hooks";
@@ -31,20 +28,26 @@ const usd = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-function parseAmount(value?: string | null) {
-  if (!value?.trim()) return null;
+function parseAmount(value?: string | number | null) {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string" && !value.trim()) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function formatAmount(value?: string | null) {
+function formatAmount(value?: string | number | null) {
   const amount = parseAmount(value);
   return amount === null ? "—" : `${usd.format(amount)} USD`;
 }
 
-function formatCurrency(value?: string | null) {
-  const amount = parseAmount(value);
-  return amount === null ? "—" : usd.format(amount);
+function formatNativeAmount(value: string | undefined, asset: string) {
+  if (!value || !/^\d+(?:\.\d+)?$/.test(value) || !/[1-9]/.test(value)) {
+    return "—";
+  }
+  const [whole, fraction] = value.split(".");
+  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const normalizedFraction = fraction?.replace(/0+$/, "");
+  return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
 }
 
 function formatDate(value?: string | null) {
@@ -112,7 +115,7 @@ function PositionTable({
     <div className="overflow-x-auto">
       <table
         aria-label="Investment positions"
-        className="w-full min-w-[1100px] text-left text-xs"
+        className="w-full min-w-[820px] text-left text-xs"
       >
         <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
           <tr>
@@ -120,11 +123,8 @@ function PositionTable({
               "Investment",
               "Plan / assets",
               "Asset",
-              "Principal (USD)",
-              "Entry price",
-              "Market price",
-              "Floating P&L",
-              "Target ROI",
+              "Investment amount",
+              "Expected yield",
               "Opened",
               "Matures",
             ].map((label) => (
@@ -136,25 +136,13 @@ function PositionTable({
         </thead>
         <tbody className="divide-y divide-slate-100">
           {positions.map((position) => {
-            const profit = parseAmount(position.floatingProfitUSD);
-            const direction =
-              position.direction ?? position.targetSnapshot.direction;
-            const market = position.name ?? position.targetSnapshot.market;
+            const tradeType =
+              position.tradeType ?? position.targetSnapshot.tradeType;
+            const market = position.market ?? position.targetSnapshot.market;
             const assets =
               position.assets ?? position.targetSnapshot.assets ?? [];
-            const expectedRoi =
-              position.expectedRoiPercent ??
-              position.targetSnapshot.expectedRoiPercent;
-            const openedAt =
-              position.openedAt ?? position.entryDate ?? position.createdAt;
-            const profitColor =
-              profit === null
-                ? "text-slate-500"
-                : profit > 0
-                  ? "text-emerald-700"
-                  : profit < 0
-                    ? "text-rose-700"
-                    : "text-slate-800";
+            const expectedYield =
+              position.expectedYield ?? position.targetSnapshot.expectedYield;
 
             return (
               <tr
@@ -165,12 +153,12 @@ function PositionTable({
                   <p className="font-bold text-slate-900">{market}</p>
                   <span
                     className={`mt-1 inline-flex rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase ${
-                      direction === "sell"
+                      tradeType === "SELL"
                         ? "border-rose-200 bg-rose-50 text-rose-700"
                         : "border-emerald-200 bg-emerald-50 text-emerald-700"
                     }`}
                   >
-                    {direction ?? "buy"}
+                    {tradeType}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-slate-600">
@@ -187,31 +175,13 @@ function PositionTable({
                   {position.asset}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
-                  {formatCurrency(position.amountUSD)}
+                  {formatNativeAmount(position.amount, position.asset)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  {formatAmount(position.entryPriceUSD)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  {formatAmount(position.currentMarketPriceUSD)}
-                </td>
-                <td className={`whitespace-nowrap px-4 py-3 ${profitColor}`}>
-                  <p className="font-bold tabular-nums">
-                    {profit === null
-                      ? "Quote pending"
-                      : `${profit > 0 ? "+" : ""}${usd.format(profit)} USD`}
-                  </p>
-                  <p className="mt-1 text-[8px] uppercase tracking-wide text-slate-500">
-                    Simulated
-                  </p>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  {expectedRoi === undefined || expectedRoi === null
-                    ? "—"
-                    : `${expectedRoi}%`}
+                  {expectedYield}%
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                  {formatDate(openedAt)}
+                  {formatDate(position.createdAt)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">
                   {formatDate(position.maturityDate)}
@@ -377,20 +347,12 @@ type TransferEntry = {
 
 export default function TradingDeskSection() {
   const [activeTab, setActiveTab] = useState<DeskTab>("active");
-  const activePositions = useInvestments({ page: 1, status: "open" });
-  const legacyActivePositions = useInvestments({ page: 1, status: "active" });
+  const activePositions = useInvestments({ page: 1, status: "active" });
   const closedPositions = useInvestments({ page: 1, status: "closed" });
   const marketTickers = useMarketTickers();
   const deposits = useDeposits({ page: 1 });
   const withdrawals = useWithdrawals({ page: 1 });
-  const currentPositions = Array.from(
-    new Map(
-      [
-        ...(activePositions.data?.data ?? []),
-        ...(legacyActivePositions.data?.data ?? []),
-      ].map((position) => [position._id, position]),
-    ).values(),
-  );
+  const currentPositions = activePositions.data?.data ?? [];
   const transfers: TransferEntry[] = [
     ...(deposits.data?.data ?? []).map((deposit) => ({
       id: deposit._id,
@@ -415,10 +377,8 @@ export default function TradingDeskSection() {
   const transferError =
     deposits.error?.message ?? withdrawals.error?.message;
   const transferLoading = deposits.isPending || withdrawals.isPending;
-  const activeError =
-    activePositions.error?.message ?? legacyActivePositions.error?.message;
-  const activeLoading =
-    activePositions.isPending || legacyActivePositions.isPending;
+  const activeError = activePositions.error?.message;
+  const activeLoading = activePositions.isPending;
 
   const tabs: {
     id: DeskTab;
@@ -428,10 +388,7 @@ export default function TradingDeskSection() {
     {
       id: "active",
       label: "Active investments",
-      count: Math.max(
-        activePositions.data?.pagination.total ?? 0,
-        legacyActivePositions.data?.pagination.total ?? 0,
-      ),
+      count: activePositions.data?.pagination.total,
     },
     {
       id: "closed",
@@ -570,7 +527,7 @@ export default function TradingDeskSection() {
             <div className="mb-3 flex items-center gap-2">
               <ChartNoAxesCombined size={14} className="text-blue-700" />
               <h2 className="text-[10px] font-bold uppercase tracking-[0.12em] text-blue-700">
-                Active performance signals
+                Active investment outlook
               </h2>
             </div>
             {activeLoading ? (
@@ -584,73 +541,35 @@ export default function TradingDeskSection() {
               </p>
             ) : currentPositions.length === 0 ? (
               <p className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-[10px] leading-5 text-slate-600">
-                Performance signals will appear after an investment is approved
-                and opened.
+                Investment outlooks will appear after an investment is opened.
               </p>
             ) : (
               <div className="space-y-2">
-                {currentPositions.slice(0, 3).map((position) => {
-                  const profit = parseAmount(position.floatingProfitUSD);
-                  const principal = parseAmount(position.amountUSD);
-                  const expectedRoi =
-                    position.expectedRoiPercent ??
-                    position.targetSnapshot.expectedRoiPercent;
-                  const changePercent =
-                    profit !== null && principal !== null && principal > 0
-                      ? (profit / principal) * 100
-                      : null;
-                  const SignalIcon =
-                    profit === null || profit === 0
-                      ? Minus
-                      : profit > 0
-                        ? ArrowUpRight
-                        : ArrowDownRight;
-                  const signalColor =
-                    profit === null || profit === 0
-                      ? "text-slate-500"
-                      : profit > 0
-                        ? "text-emerald-700"
-                        : "text-rose-700";
-                  return (
-                    <article
-                      key={position._id}
-                      className="rounded-xl border border-slate-100 bg-slate-50 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-[10px] font-bold text-slate-900">
-                            {position.name ?? position.targetSnapshot.market}
-                            <span className="ml-1.5 font-normal text-slate-500">
-                              · {position.targetName}
-                            </span>
-                          </p>
-                          <p className="mt-1 text-[9px] text-slate-500">
-                            {profit === null ? "Awaiting quote" : "Floating P&L"}
-                          </p>
-                        </div>
-                        <div className={`flex items-center gap-1 ${signalColor}`}>
-                          <SignalIcon size={13} />
-                          <span className="text-[10px] font-bold tabular-nums">
-                            {changePercent === null
-                              ? "—"
-                              : `${changePercent > 0 ? "+" : ""}${changePercent.toFixed(2)}%`}
-                          </span>
-                        </div>
-                      </div>
-                      <p className={`mt-2 text-xs font-bold tabular-nums ${signalColor}`}>
-                        {profit === null
-                          ? "Quote pending"
-                          : `${profit > 0 ? "+" : ""}${usd.format(profit)} USD`}
+                {currentPositions.slice(0, 3).map((position) => (
+                  <article
+                    key={position._id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[10px] font-bold text-slate-900">
+                        {position.targetName}
                       </p>
-                      <p className="mt-2 text-[9px] text-slate-500">
-                        Target ROI: {expectedRoi ?? "—"}
-                        {expectedRoi === undefined ? "" : "%"}
-                        {" · Entry "}
-                        {formatAmount(position.entryPriceUSD)}
+                      <p className="mt-1 text-[9px] text-slate-500">
+                        {position.market ?? position.targetSnapshot.market} ·{" "}
+                        {position.tradeType ?? position.targetSnapshot.tradeType}
                       </p>
-                    </article>
-                  );
-                })}
+                    </div>
+                    <p className="shrink-0 text-xs font-bold tabular-nums text-blue-700">
+                      {position.expectedYield ??
+                        position.targetSnapshot.expectedYield}
+                      % projected
+                    </p>
+                  </article>
+                ))}
+                <p className="pt-1 text-[9px] leading-4 text-slate-500">
+                  Projected yield is not guaranteed. Live quotes, trading
+                  returns, and floating P&amp;L are not provided.
+                </p>
               </div>
             )}
           </section>
@@ -668,16 +587,16 @@ export default function TradingDeskSection() {
                 shared USD balance.
               </li>
               <li>
-                Investment requests reserve USD while pending. Approved
-                requests appear under Active investments.
+                Investments open immediately and move the native-asset amount
+                into invested funds.
               </li>
               <li>
                 Withdrawals reserve funds while pending; rejected requests
                 release the reservation.
               </li>
               <li>
-                Performance and plan reference prices are simulated estimates,
-                not live quotes or guaranteed returns.
+                Expected yield is only a projection. The service does not
+                provide live prices, calculate trading returns, or pay yield.
               </li>
             </ul>
           </section>

@@ -3,6 +3,7 @@ export type AdminRow = {
   name: string;
   email?: string;
   amount?: number | null;
+  amountDisplay?: string;
   asset?: string;
   network?: string;
   date: string;

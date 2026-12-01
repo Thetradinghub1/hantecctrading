@@ -18,6 +18,17 @@ import type { Asset } from "@/features/wallets/types";
 import { cleanDisplayName } from "@/shared/utils/display";
 
 const WALLET_ASSETS: Asset[] = ["BTC", "ETH", "USDT"];
+const assetPrecision = (asset: Asset) =>
+  asset === "BTC" ? 8 : asset === "ETH" ? 18 : 6;
+
+function isValidAmount(value: string, asset: Asset) {
+  const precision = assetPrecision(asset);
+  const amount = value.trim();
+  return (
+    new RegExp(`^\\d+(?:\\.\\d{1,${precision}})?$`).test(amount) &&
+    /[1-9]/.test(amount)
+  );
+}
 
 const fieldClass =
   "mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -344,18 +355,7 @@ export default function CreateInvestmentModal({
   const planOptions = (plans.data?.data ?? []).filter((plan) => plan.active);
   const selectedPlan = planOptions.find((plan) => plan._id === targetId);
 
-  // Keep the API's allocation asset selectable without tying it to a balance.
-  const planAssets = (selectedPlan?.assets ?? []).map((a) => a.toUpperCase());
-  const supportedWallets = WALLET_ASSETS.filter((a) => planAssets.includes(a));
-  const assetChoices = supportedWallets.length ? supportedWallets : WALLET_ASSETS;
-  const assetValue: Asset = assetChoices.includes(asset)
-    ? asset
-    : assetChoices[0];
-  // Only ask for the asset when the plan leaves a real choice.
-  const askAsset = Boolean(selectedPlan) && assetChoices.length > 1;
-
-  const amountIsValid =
-    /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
+  const amountIsValid = isValidAmount(amount, asset);
   const canSubmit =
     Boolean(user) && Boolean(targetId) && amountIsValid && !create.isPending;
 
@@ -375,11 +375,11 @@ export default function CreateInvestmentModal({
       const record = await create.mutateAsync({
         userId: user._id,
         targetId,
-        asset: assetValue,
-        amountUSD: amount.trim(),
+        asset,
+        amount: amount.trim(),
       });
       onCreated(
-        `Investment created in ${cleanDisplayName(record.targetName)} for ${usdFormat.format(Number(amount))} USD.`,
+        `Investment created in ${cleanDisplayName(record.targetName)} for ${record.amount} ${record.asset}.`,
       );
       onClose();
     } catch {
@@ -467,45 +467,37 @@ export default function CreateInvestmentModal({
             </p>
           )}
 
-          <div
-            className={
-              askAsset
-                ? "grid gap-3 sm:grid-cols-[minmax(110px,0.5fr)_minmax(0,1fr)]"
-                : "grid gap-3"
-            }
-          >
-            {askAsset && (
+          <div className="grid gap-3 sm:grid-cols-[minmax(110px,0.5fr)_minmax(0,1fr)]">
               <Dropdown
                 label="Asset"
-                value={assetValue}
+                value={asset}
                 onChange={(value) => setAsset(value as Asset)}
                 placeholder="Select asset"
-                options={assetChoices.map((choice) => ({
+                options={WALLET_ASSETS.map((choice) => ({
                   value: choice,
                   label: choice,
                 }))}
               />
-            )}
             <label className="text-xs font-semibold text-slate-700">
-              Amount (USD)
+              Amount ({asset})
               <input
                 required
-                type="number"
+                type="text"
                 inputMode="decimal"
-                min="0.01"
-                step="0.01"
                 maxLength={31}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder="100.00"
+                placeholder="0.00"
                 aria-invalid={amount !== "" && !amountIsValid}
                 className={fieldClass}
               />
             </label>
           </div>
-          {selectedPlan && !askAsset && (
+          {selectedPlan && (
             <p className="-mt-1 text-[11px] text-slate-500">
-              The amount is taken from the user’s shared USD balance.
+              Enter up to {assetPrecision(asset)} decimal places. The backend
+              converts this asset amount at its fixed demo price and validates
+              the plan&apos;s USD range and the user&apos;s shared USD balance.
             </p>
           )}
 

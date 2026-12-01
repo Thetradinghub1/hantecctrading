@@ -12,6 +12,16 @@ import { displayStatus } from "../adminScreen/adminData";
 import type { AdminRow } from "../adminScreen/adminData";
 import { cleanDisplayName } from "@/shared/utils/display";
 
+function formatNativeAmount(value: string, asset: string) {
+  if (!value.trim() || !Number.isFinite(Number(value))) {
+    return "Amount unavailable";
+  }
+  const [whole, fraction] = value.split(".");
+  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const normalizedFraction = fraction?.replace(/0+$/, "");
+  return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
+}
+
 export default function InvestmentsScreen() {
   const [page, setPage] = useState(1);
   const [deletingInvestment, setDeletingInvestment] = useState<{
@@ -24,7 +34,8 @@ export default function InvestmentsScreen() {
   const rows: AdminRow[] = (investments.data?.data ?? []).map((investment) => ({
     id: investment._id,
     name: cleanDisplayName(investment.targetName),
-    amount: Number(investment.amountUSD),
+    amount: Number(investment.amount),
+    amountDisplay: formatNativeAmount(investment.amount, investment.asset),
     asset: investment.asset,
     date: new Date(investment.createdAt).toLocaleDateString(),
     status: displayStatus(investment.status),
@@ -42,7 +53,7 @@ export default function InvestmentsScreen() {
           { key: "detail", label: "User ID" },
           { key: "name", label: "Plan" },
           { key: "asset", label: "Asset" },
-          { key: "amount", label: "Amount (USD)" },
+          { key: "amount", label: "Amount" },
           { key: "date", label: "Opened" },
         ]}
         statuses={["Active", "Closed"]}

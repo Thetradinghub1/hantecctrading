@@ -4,7 +4,7 @@ Each endpoint below shows the HTTP success status and the JSON body in the forma
 
 Paginated endpoints return `data` and `pagination`. The examples show one result on page 1. An empty result set has `data: []`, `total: 0`, and `totalPages: 0`.
 
-The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Monetary inputs use `amountUSD`. The response's `amount` is a native-asset quote at fixed simulation rates; use `amountUSD` for USD display and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment and copy-trade `asset` fields select a market, while deposit and withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
+The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment inputs instead use `amount` in the selected native asset. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Investment and copy-trade `asset` fields select a market, while deposit and withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
 
 Send `X-App-Request: sandbox` with mutations. The browser uses the HTTP-only `lab_access` and `lab_refresh` cookies for session handling. Enable credentialed requests where needed.
 
@@ -580,194 +580,149 @@ Withdrawal statuses are `pending`, `approved`, `completed`, and `rejected`. Olde
 
 `reviewedBy`, `reviewedAt`, and `reason` are present after review. Older records can omit `amountUSD`.
 
-### `GET /api/v1/investment-plans`
+## Investments and investment plans
 
-**200 OK**
+These are the current DTOs and response fields. All routes require the
+`lab_access` session cookie. Mutations require `X-App-Request: sandbox`;
+`/admin` routes additionally require an administrator session.
 
-```json
-{
-  "data": [
-    {
-      "_id": "00000000-0000-4000-8000-000000000005",
-      "createdAt": "2026-01-05T12:00:00.000Z",
-      "name": "Bronze Demo",
-      "description": "Simulated allocation exercise",
-      "durationDays": 7,
-      "minUsdCents": 10000,
-      "maxUsdCents": 1000000,
-      "market": "MIXED",
-      "assets": [
-        "Gold",
-        "Crypto"
-      ],
-      "active": true,
-      "updatedBy": "00000000-0000-4000-8000-000000000002",
-      "mode": "simulation"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 1,
-    "totalPages": 1,
-    "hasNextPage": false,
-    "hasPreviousPage": false
-  }
-}
-```
+### Routes
 
-Active plans.
+| Method | Route | Access | Description |
+| --- | --- | --- | --- |
+| GET | `/api/v1/investment-plans?page=1` | Signed in | List active plans |
+| GET | `/api/v1/investment-plans/{id}` | Signed in | Get an active plan |
+| GET | `/api/v1/admin/investment-plans?page=1` | Admin | List plans, including inactive plans |
+| POST | `/api/v1/admin/investment-plans` | Admin | Create a plan |
+| PATCH | `/api/v1/admin/investment-plans/{id}` | Admin | Replace all plan fields |
+| DELETE | `/api/v1/admin/investment-plans/{id}` | Admin | Delete a plan |
+| POST | `/api/v1/investments` | Signed in | Open an investment |
+| GET | `/api/v1/investments?page=1&status=active` | Signed in | List own investments |
+| GET | `/api/v1/investments/{id}` | Owner | Get an owned investment |
+| GET | `/api/v1/admin/investments?page=1&status=active` | Admin | List investments |
+| POST | `/api/v1/admin/investments` | Admin | Open an investment for a user |
+| DELETE | `/api/v1/admin/investments/{id}` | Admin | Delete an investment (existing frontend action) |
+| POST | `/api/v1/admin/investments/{id}/close` | Admin | Close and return principal |
 
-### `GET /api/v1/investment-plans/{id}`
+### Plan create/update request
 
-**200 OK**
+`PATCH` replaces the plan; all fields below are required and unknown fields
+are rejected.
 
 ```json
 {
-  "_id": "00000000-0000-4000-8000-000000000005",
-  "createdAt": "2026-01-05T12:00:00.000Z",
-  "name": "Bronze Demo",
-  "description": "Simulated allocation exercise",
+  "name": "Bronze",
+  "description": "Fictional forex allocation exercise.",
   "durationDays": 7,
-  "minUsdCents": 10000,
-  "maxUsdCents": 1000000,
-  "market": "MIXED",
-  "assets": [
-    "Gold",
-    "Crypto"
-  ],
-  "active": true,
-  "updatedBy": "00000000-0000-4000-8000-000000000002",
-  "mode": "simulation"
+  "minUsdCents": 100000,
+  "maxUsdCents": 499900,
+  "market": "FOREX",
+  "assets": ["Stocks", "Forex"],
+  "tradeType": "BUY",
+  "expectedYield": 12,
+  "active": true
 }
 ```
 
-Active plan.
+`name` and `market` are non-empty strings up to 120 characters;
+`description` is non-empty up to 1000 characters; `durationDays` is an integer
+from 1 through 3650; `minUsdCents` is integer cents from 0 to 100,000,000,000;
+`maxUsdCents` is integer cents from 1 to 100,000,000,000 and at least the
+minimum; `assets` contains 1–10
+non-empty strings of at most 40 characters; `tradeType` is `BUY` or `SELL`;
+`expectedYield` is a finite non-negative percentage; and `active` is boolean.
 
-### `POST /api/v1/investments`
+Plan responses add `_id`, `createdAt`, optional `updatedAt`, `updatedBy`, and
+`mode: "simulation"` to the saved fields. User plan routes return active plans;
+admin listing includes inactive plans. Delete returns the plan with
+`active: false`, `updatedAt`, and `updatedBy`.
 
-**201 Created**
+### Open investment request
+
+User request:
 
 ```json
 {
-  "_id": "00000000-0000-4000-8000-000000000007",
-  "createdAt": "2026-01-07T12:00:00.000Z",
-  "userId": "00000000-0000-4000-8000-000000000001",
-  "targetId": "00000000-0000-4000-8000-000000000005",
-  "targetName": "Bronze Demo",
+  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
+  "asset": "USDT",
+  "amount": "1000.000000"
+}
+```
+
+Admin request adds `userId`:
+
+```json
+{
+  "userId": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
+  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
+  "asset": "USDT",
+  "amount": "1000.000000"
+}
+```
+
+`targetId` and admin `userId` are UUIDs. `asset` is `BTC`, `ETH`, or `USDT`.
+`amount` is a positive native-asset decimal string, up to 8 decimals for BTC,
+18 for ETH, and 6 for USDT. Plan `assets` are plan categories/symbols and are
+not the wallet asset being debited. The backend converts the native amount at
+fixed demo prices and checks plan USD limits and available funds.
+
+### Investment response
+
+The response stores a snapshot of the plan and the plan's trading direction
+and expected yield. The amount is the native-asset amount:
+
+```json
+{
+  "_id": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
+  "createdAt": "2026-12-01T10:00:00.000Z",
+  "updatedAt": "2026-12-01T10:00:00.000Z",
+  "userId": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
+  "targetId": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
+  "targetName": "Bronze",
   "targetSnapshot": {
-    "_id": "00000000-0000-4000-8000-000000000005",
-    "createdAt": "2026-01-05T12:00:00.000Z",
-    "name": "Bronze Demo",
-    "description": "Simulated allocation exercise",
+    "_id": "5b2ca90e-a3cd-49b0-b8bf-24be46a9bd7a",
+    "createdAt": "2026-12-01T09:00:00.000Z",
+    "name": "Bronze",
+    "description": "Fictional forex allocation exercise.",
     "durationDays": 7,
-    "minUsdCents": 10000,
-    "maxUsdCents": 1000000,
-    "market": "MIXED",
-    "assets": [
-      "Gold",
-      "Crypto"
-    ],
+    "minUsdCents": 100000,
+    "maxUsdCents": 499900,
+    "market": "FOREX",
+    "assets": ["Stocks", "Forex"],
+    "tradeType": "BUY",
+    "expectedYield": 12,
     "active": true,
-    "updatedBy": "00000000-0000-4000-8000-000000000002",
+    "updatedBy": "94dfdc7d-9e40-4f3e-b9f0-98b6f44854ec",
     "mode": "simulation"
   },
-  "asset": "BTC",
-  "amountUSD": "300.00",
+  "market": "FOREX",
+  "assets": ["Stocks", "Forex"],
+  "tradeType": "BUY",
+  "expectedYield": 12,
+  "positionId": "9ceaa49b-673c-456b-9db0-6477fb6d30e7",
+  "asset": "USDT",
+  "amount": "1000.000000",
   "status": "active",
   "mode": "simulation",
-  "maturityDate": "2026-01-14T12:00:00.000Z"
+  "maturityDate": "2026-12-08T10:00:00.000Z",
+  "closedAt": null,
+  "openedByAdminId": null
 }
 ```
 
-### `GET /api/v1/investments`
+User investment lists are scoped to the signed-in user; admin lists are across
+users. Both use the standard `data`/`pagination` envelope. Open records use
+`status: "active"`; closed records use `status: "closed"` and include
+`closedAt`. `maturityDate` is creation time plus plan duration.
 
-**200 OK**
+`expectedYield` is a projection, not guaranteed or paid return. Optional
+position-level `entryPrice`, `currentMarketPrice`, and `maturityTarget` are not
+populated by the current allocation endpoint. The service has no market-price
+feed, does not calculate trading returns or floating P&L, and returns only the
+original principal when closing an investment.
 
-```json
-{
-  "data": [
-    {
-      "_id": "00000000-0000-4000-8000-000000000007",
-      "createdAt": "2026-01-07T12:00:00.000Z",
-      "userId": "00000000-0000-4000-8000-000000000001",
-      "targetId": "00000000-0000-4000-8000-000000000005",
-      "targetName": "Bronze Demo",
-      "targetSnapshot": {
-        "_id": "00000000-0000-4000-8000-000000000005",
-        "createdAt": "2026-01-05T12:00:00.000Z",
-        "name": "Bronze Demo",
-        "description": "Simulated allocation exercise",
-        "durationDays": 7,
-        "minUsdCents": 10000,
-        "maxUsdCents": 1000000,
-        "market": "MIXED",
-        "assets": [
-          "Gold",
-          "Crypto"
-        ],
-        "active": true,
-        "updatedBy": "00000000-0000-4000-8000-000000000002",
-        "mode": "simulation"
-      },
-      "asset": "BTC",
-      "amountUSD": "300.00",
-      "status": "closed",
-      "mode": "simulation",
-      "maturityDate": "2026-01-14T12:00:00.000Z",
-      "closedAt": "2026-01-08T12:00:00.000Z"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 1,
-    "totalPages": 1,
-    "hasNextPage": false,
-    "hasPreviousPage": false
-  }
-}
-```
-
-Open investments use `status: active` and omit `closedAt`. `targetSnapshot` contains the plan at opening time, and `minUsdCents` and `maxUsdCents` are integer cents.
-
-### `GET /api/v1/investments/{id}`
-
-**200 OK**
-
-```json
-{
-  "_id": "00000000-0000-4000-8000-000000000007",
-  "createdAt": "2026-01-07T12:00:00.000Z",
-  "userId": "00000000-0000-4000-8000-000000000001",
-  "targetId": "00000000-0000-4000-8000-000000000005",
-  "targetName": "Bronze Demo",
-  "targetSnapshot": {
-    "_id": "00000000-0000-4000-8000-000000000005",
-    "createdAt": "2026-01-05T12:00:00.000Z",
-    "name": "Bronze Demo",
-    "description": "Simulated allocation exercise",
-    "durationDays": 7,
-    "minUsdCents": 10000,
-    "maxUsdCents": 1000000,
-    "market": "MIXED",
-    "assets": [
-      "Gold",
-      "Crypto"
-    ],
-    "active": true,
-    "updatedBy": "00000000-0000-4000-8000-000000000002",
-    "mode": "simulation"
-  },
-  "asset": "BTC",
-  "amountUSD": "300.00",
-  "status": "active",
-  "mode": "simulation",
-  "maturityDate": "2026-01-14T12:00:00.000Z"
-}
-```
-
-After closing, a detail read returns `status: closed` and `closedAt`.
+The admin investment delete action sends no body. Its response status and body
+are not specified by the supplied investment contract.
 
 ### `GET /api/v1/expert-traders`
 
@@ -1441,212 +1396,9 @@ One entry per supported asset. Inactive addresses have `label: null`.
 }
 ```
 
-### `GET /api/v1/admin/investment-plans`
-
-**200 OK**
-
-```json
-{
-  "data": [
-    {
-      "_id": "00000000-0000-4000-8000-000000000005",
-      "createdAt": "2026-01-05T12:00:00.000Z",
-      "name": "Bronze Demo",
-      "description": "Simulated allocation exercise",
-      "durationDays": 7,
-      "minUsdCents": 10000,
-      "maxUsdCents": 1000000,
-      "market": "MIXED",
-      "assets": [
-        "Gold",
-        "Crypto"
-      ],
-      "active": true,
-      "updatedBy": "00000000-0000-4000-8000-000000000002",
-      "mode": "simulation"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 1,
-    "totalPages": 1,
-    "hasNextPage": false,
-    "hasPreviousPage": false
-  }
-}
-```
-
-Includes inactive plans.
-
-### `POST /api/v1/admin/investment-plans`
-
-**201 Created**
-
-```json
-{
-  "_id": "00000000-0000-4000-8000-000000000005",
-  "createdAt": "2026-01-05T12:00:00.000Z",
-  "name": "Bronze Demo",
-  "description": "Simulated allocation exercise",
-  "durationDays": 7,
-  "minUsdCents": 10000,
-  "maxUsdCents": 1000000,
-  "market": "MIXED",
-  "assets": [
-    "Gold",
-    "Crypto"
-  ],
-  "active": true,
-  "updatedBy": "00000000-0000-4000-8000-000000000002",
-  "mode": "simulation"
-}
-```
-
-### `PATCH /api/v1/admin/investment-plans/{id}`
-
-**200 OK**
-
-```json
-{
-  "_id": "00000000-0000-4000-8000-000000000005",
-  "createdAt": "2026-01-05T12:00:00.000Z",
-  "name": "Bronze Demo",
-  "description": "Simulated allocation exercise",
-  "durationDays": 7,
-  "minUsdCents": 10000,
-  "maxUsdCents": 1000000,
-  "market": "MIXED",
-  "assets": [
-    "Gold",
-    "Crypto"
-  ],
-  "active": true,
-  "updatedBy": "00000000-0000-4000-8000-000000000002",
-  "mode": "simulation",
-  "updatedAt": "2026-01-06T12:00:00.000Z"
-}
-```
-
-### `DELETE /api/v1/admin/investment-plans/{id}`
-
-**200 OK**
-
-```json
-{
-  "_id": "00000000-0000-4000-8000-000000000005",
-  "createdAt": "2026-01-05T12:00:00.000Z",
-  "name": "Bronze Demo",
-  "description": "Simulated allocation exercise",
-  "durationDays": 7,
-  "minUsdCents": 10000,
-  "maxUsdCents": 1000000,
-  "market": "MIXED",
-  "assets": [
-    "Gold",
-    "Crypto"
-  ],
-  "active": false,
-  "updatedBy": "00000000-0000-4000-8000-000000000002",
-  "mode": "simulation",
-  "updatedAt": "2026-01-06T12:00:00.000Z"
-}
-```
-
-Updated plan with `active: false`.
-
-### `GET /api/v1/admin/investments`
-
-**200 OK**
-
-```json
-{
-  "data": [
-    {
-      "_id": "00000000-0000-4000-8000-000000000007",
-      "createdAt": "2026-01-07T12:00:00.000Z",
-      "userId": "00000000-0000-4000-8000-000000000001",
-      "targetId": "00000000-0000-4000-8000-000000000005",
-      "targetName": "Bronze Demo",
-      "targetSnapshot": {
-        "_id": "00000000-0000-4000-8000-000000000005",
-        "createdAt": "2026-01-05T12:00:00.000Z",
-        "name": "Bronze Demo",
-        "description": "Simulated allocation exercise",
-        "durationDays": 7,
-        "minUsdCents": 10000,
-        "maxUsdCents": 1000000,
-        "market": "MIXED",
-        "assets": [
-          "Gold",
-          "Crypto"
-        ],
-        "active": true,
-        "updatedBy": "00000000-0000-4000-8000-000000000002",
-        "mode": "simulation"
-      },
-      "asset": "BTC",
-      "amountUSD": "300.00",
-      "status": "closed",
-      "mode": "simulation",
-      "maturityDate": "2026-01-14T12:00:00.000Z",
-      "closedAt": "2026-01-08T12:00:00.000Z"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 1,
-    "totalPages": 1,
-    "hasNextPage": false,
-    "hasPreviousPage": false
-  }
-}
-```
-
-Open investments use `status: active` and omit `closedAt`.
-
-### `DELETE /api/v1/admin/investments/{id}`
-
-Permanently deletes an investment. The frontend sends no request body; the response status and body are not specified in the supplied API contract.
-
-### `POST /api/v1/admin/investments/{id}/close`
-
-**201 Created**
-
-```json
-{
-  "_id": "00000000-0000-4000-8000-000000000007",
-  "createdAt": "2026-01-07T12:00:00.000Z",
-  "userId": "00000000-0000-4000-8000-000000000001",
-  "targetId": "00000000-0000-4000-8000-000000000005",
-  "targetName": "Bronze Demo",
-  "targetSnapshot": {
-    "_id": "00000000-0000-4000-8000-000000000005",
-    "createdAt": "2026-01-05T12:00:00.000Z",
-    "name": "Bronze Demo",
-    "description": "Simulated allocation exercise",
-    "durationDays": 7,
-    "minUsdCents": 10000,
-    "maxUsdCents": 1000000,
-    "market": "MIXED",
-    "assets": [
-      "Gold",
-      "Crypto"
-    ],
-    "active": true,
-    "updatedBy": "00000000-0000-4000-8000-000000000002",
-    "mode": "simulation"
-  },
-  "asset": "BTC",
-  "amountUSD": "300.00",
-  "status": "closed",
-  "mode": "simulation",
-  "maturityDate": "2026-01-14T12:00:00.000Z"
-}
-```
-
-`status` is `closed`. Reload the list for `closedAt`.
+Investment-plan and investment routes, DTOs, response fields, and lifecycle
+behavior are documented in [Investments and investment plans](#investments-and-investment-plans).
+This includes the admin plan and investment routes listed there.
 
 ### `GET /api/v1/admin/expert-traders`
 
