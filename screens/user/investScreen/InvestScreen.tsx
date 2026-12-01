@@ -62,13 +62,9 @@ function assetPrecision(asset: Asset) {
   return asset === "BTC" ? 8 : asset === "ETH" ? 18 : 6;
 }
 
-function isValidNativeAmount(value: string, asset: Asset) {
-  const precision = assetPrecision(asset);
+function isValidUsdAmount(value: string) {
   const amount = value.trim();
-  return (
-    new RegExp(`^\\d+(?:\\.\\d{1,${precision}})?$`).test(amount) &&
-    /[1-9]/.test(amount)
-  );
+  return /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && /[1-9]/.test(amount);
 }
 
 function formatNativeAmount(value: string, asset: Asset) {
@@ -77,6 +73,11 @@ function formatNativeAmount(value: string, asset: Asset) {
   const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const normalizedFraction = fraction?.replace(/0+$/, "");
   return `${groupedWhole}${normalizedFraction ? `.${normalizedFraction}` : ""} ${asset}`;
+}
+
+function formatUsdInput(value: string) {
+  const n = Number(value);
+  return Number.isFinite(n) ? currency.format(n) : value;
 }
 
 export default function InvestScreen() {
@@ -113,7 +114,7 @@ export default function InvestScreen() {
       const result = await createInvestment.mutateAsync({
         targetId: plan._id,
         asset,
-        amount,
+        amountUSD: amount.trim(),
       });
       setMessage(`Investment opened in ${cleanDisplayName(result.targetName)}.`);
       setPlanInputs((current) => ({
@@ -155,8 +156,8 @@ export default function InvestScreen() {
           Choose an allocation plan
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-          Select a wallet asset and enter the amount to invest in that asset.
-          The backend checks its USD value against the plan limits.
+          Select an asset and enter the USD amount to invest.
+          The amount is checked against the plan limits.
         </p>
       </header>
 
@@ -196,7 +197,7 @@ export default function InvestScreen() {
             asset: "BTC" as Asset,
             amount: "",
           };
-          const amountIsValid = isValidNativeAmount(input.amount, input.asset);
+          const amountIsValid = isValidUsdAmount(input.amount);
           const minimumUsd = plan.minUsdCents / 100;
           const maximumUsd = plan.maxUsdCents / 100;
           const isSubmittingThisPlan =
@@ -298,7 +299,7 @@ export default function InvestScreen() {
                 </select>
               </label>
               <label className="min-w-0 text-[10px] font-semibold text-slate-600">
-                Investment amount ({input.asset})
+                Investment amount (USD)
                 <input
                   value={input.amount}
                   onChange={(event) =>
@@ -311,8 +312,7 @@ export default function InvestScreen() {
                   placeholder="0.00"
                 />
                 <span className="mt-1 block text-[9px] font-normal text-slate-500">
-                  Maximum {assetPrecision(input.asset)} decimal places. USD
-                  plan limits:{" "}
+                  Maximum 2 decimal places. USD plan limits:{" "}
                   {currency.format(minimumUsd)}–{currency.format(maximumUsd)}.
                   <br />
                   Available shared balance (USD):{" "}
@@ -331,8 +331,8 @@ export default function InvestScreen() {
               className="relative mt-2 text-left text-[10px] font-bold text-slate-600"
             >
               {input.amount !== "" && !amountIsValid
-                ? `Enter a positive ${input.asset} amount with up to ${assetPrecision(input.asset)} decimal places.`
-                : "The backend converts this amount using fixed demo prices and checks the plan limits and available USD balance. Expected yield is not guaranteed."}
+                ? "Enter a positive USD amount with up to 2 decimal places."
+                : "The amount is in USD and is checked against the plan limits and your available USD balance. Expected yield is not guaranteed."}
             </p>
             <div className="relative mt-3">
               <button
@@ -347,7 +347,7 @@ export default function InvestScreen() {
                 {isSubmittingThisPlan
                   ? "Opening…"
                   : input.amount
-                  ? `Invest ${formatNativeAmount(input.amount, input.asset)}`
+                  ? `Invest ${formatUsdInput(input.amount)}`
                     : "Invest"}
               </button>
             </div>

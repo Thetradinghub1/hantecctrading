@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import type { ApiListResponse } from "@/shared/types/api";
 import type { Investment } from "./types";
-import type { AdminInvestmentInput, InvestmentInput } from "./types";
+import type { AdminInvestmentInput, UserInvestmentInput } from "./types";
 export function useInvestments(
   params: {
     page?: number;
@@ -31,7 +31,7 @@ export function useInvestment(id: string) {
 export function useCreateInvestment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: InvestmentInput) =>
+    mutationFn: async (input: UserInvestmentInput) =>
       (await api.post<Investment>("/api/v1/investments", input)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["investments"] });

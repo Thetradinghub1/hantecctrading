@@ -1,8 +1,15 @@
 import type { Asset } from "@/features/wallets/types";
+// Native-asset amount (admin flow).
 export interface InvestmentInput {
   targetId: string;
   asset: Asset;
   amount: string;
+}
+// User flow: the live API expects a USD amount string in `amountUSD`.
+export interface UserInvestmentInput {
+  targetId: string;
+  asset: Asset;
+  amountUSD: string;
 }
 import type { InvestmentPlan } from "@/features/investment-plans/types";
 export interface Investment {
