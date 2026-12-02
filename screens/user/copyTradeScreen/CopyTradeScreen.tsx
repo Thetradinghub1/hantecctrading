@@ -6,19 +6,14 @@ import { useExpertTraders } from "@/features/expert-traders/hooks";
 import {
   useCopyTrades,
   useStartCopyTrade,
-  useStopCopyTrade,
 } from "@/features/copy-trading/hooks";
 import type { CopyTrade } from "@/features/copy-trading/types";
 import type { ExpertTrader } from "@/features/expert-traders/types";
-import type { Asset } from "@/features/wallets/types";
 import { useWallets } from "@/features/wallets/hooks";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
 
-type TraderInput = {
-  asset: Asset;
-  amount: string;
-};
+type TraderInput = { amount: string };
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -58,15 +53,7 @@ function RiskBadge({ risk }: { risk: ExpertTrader["risk"] }) {
   );
 }
 
-function CopyRow({
-  copyTrade,
-  stopping,
-  onStop,
-}: {
-  copyTrade: CopyTrade;
-  stopping: boolean;
-  onStop: (id: string) => void;
-}) {
+function CopyRow({ copyTrade }: { copyTrade: CopyTrade }) {
   return (
     <article className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
@@ -76,9 +63,7 @@ function CopyRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-slate-900">
-              {cleanDisplayName(
-                copyTrade.targetName || copyTrade.targetSnapshot.name,
-              )}
+              {cleanDisplayName(copyTrade.targetName || copyTrade.targetSnapshot.name)}
             </h3>
             <span
               className={`rounded-full px-2.5 py-1 text-[9px] font-bold capitalize ${
@@ -87,37 +72,22 @@ function CopyRow({
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              {copyTrade.status}
+              {copyTrade.status ?? "active"}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-600">
-            {copyTrade.targetSnapshot.specialization}
-          </p>
+          <p className="mt-1 text-xs text-slate-600">{copyTrade.targetSnapshot.specialization}</p>
           <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-400">
-            <CalendarDays size={12} /> Started{" "}
-            {new Date(copyTrade.createdAt).toLocaleDateString()}
-            {copyTrade.closedAt &&
-              ` · Stopped ${new Date(copyTrade.closedAt).toLocaleDateString()}`}
+            <CalendarDays size={12} /> Started {new Date(copyTrade.createdAt).toLocaleDateString()}
           </p>
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
         <p className="text-sm font-bold tabular-nums text-slate-900">
-          {Number.isFinite(Number(copyTrade.amountUSD))
-            ? `${currency.format(Number(copyTrade.amountUSD))} USD`
+          {Number.isFinite(Number(copyTrade.amountUSD ?? copyTrade.amount))
+            ? `${currency.format(Number(copyTrade.amountUSD ?? copyTrade.amount))} USD`
             : "USD amount unavailable"}
         </p>
-        <p className="text-[10px] text-slate-500">{copyTrade.asset} allocation</p>
-        {copyTrade.status === "active" && (
-          <button
-            type="button"
-            onClick={() => onStop(copyTrade._id)}
-            disabled={stopping}
-            className="rounded-lg border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-          >
-            {stopping ? "Stopping…" : "Stop trade"}
-          </button>
-        )}
+        <p className="text-[10px] text-slate-500">Allocation</p>
       </div>
     </article>
   );
@@ -275,29 +245,15 @@ function TraderCard({
                 exceedsBalance ? "border-rose-500" : "border-slate-300"
               }`}
             />
-            <label className="sr-only" htmlFor={`copy-asset-${trader._id}`}>
-              Asset
-            </label>
-            <select
-              id={`copy-asset-${trader._id}`}
-              value={input.asset}
-              onChange={(event) =>
-                onInputChange({ ...input, asset: event.target.value as Asset })
-              }
-              className="h-11 w-[84px] rounded-xl border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-            >
-              <option value="BTC">BTC</option>
-              <option value="ETH">ETH</option>
-              <option value="USDT">USDT</option>
-            </select>
+
           </div>
           {walletsError ? (
             <p role="alert" className="mt-2 text-[10px] text-rose-700">
-              Could not load the shared USD balance.
+              Could not load your balance.
             </p>
           ) : availableUsdBalance !== null && exceedsBalance ? (
             <p role="status" className="mt-2 text-[10px] text-rose-700">
-              Amount exceeds the shared USD balance.
+              Amount exceeds your balance.
             </p>
           ) : null}
           <button
@@ -338,14 +294,11 @@ export default function CopyTradeScreen() {
   const copies = useCopyTrades(copiesPage);
   const wallets = useWallets();
   const startCopy = useStartCopyTrade();
-  const stopCopy = useStopCopyTrade();
   const activeTraders = traders.data?.data ?? [];
-  const sharedBalanceValue = wallets.data
-    ? Number(wallets.data.balance)
-    : null;
+  // One shared USD balance (same figure as the header), not a single crypto wallet.
   const availableUsdBalance =
-    sharedBalanceValue !== null && Number.isFinite(sharedBalanceValue)
-      ? sharedBalanceValue
+    wallets.data && Number.isFinite(Number(wallets.data.balance))
+      ? Number(wallets.data.balance)
       : null;
 
   async function copy(trader: ExpertTrader, input: TraderInput) {
@@ -353,7 +306,6 @@ export default function CopyTradeScreen() {
     try {
       const record = await startCopy.mutateAsync({
         targetId: trader._id,
-        asset: input.asset,
         amountUSD: input.amount.trim(),
       });
       setMessage(
@@ -369,15 +321,6 @@ export default function CopyTradeScreen() {
     }
   }
 
-  async function stop(id: string) {
-    setMessage("");
-    try {
-      await stopCopy.mutateAsync(id);
-      setMessage("Copy trade stopped.");
-    } catch {
-      // Mutation errors are displayed below.
-    }
-  }
 
   return (
     <main className="mx-auto w-full space-y-6">
@@ -389,12 +332,12 @@ export default function CopyTradeScreen() {
         </p>
       </header>
 
-      {(traders.error || wallets.error || startCopy.error || stopCopy.error) && (
+      {(traders.error || wallets.error || startCopy.error) && (
         <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
           {traders.error?.message ??
             wallets.error?.message ??
             startCopy.error?.message ??
-            stopCopy.error?.message}
+            startCopy.error?.message}
         </p>
       )}
       {message && (
@@ -412,7 +355,6 @@ export default function CopyTradeScreen() {
         >
           {activeTraders.map((trader) => {
             const input = traderInputs[trader._id] ?? {
-              asset: "BTC" as Asset,
               amount: "",
             };
             return (
@@ -487,14 +429,7 @@ export default function CopyTradeScreen() {
         ) : copies.data?.data.length ? (
           <div className="divide-y divide-slate-100">
             {copies.data.data.map((copyTrade) => (
-              <CopyRow
-                key={copyTrade._id}
-                copyTrade={copyTrade}
-                stopping={
-                  stopCopy.isPending && stopCopy.variables === copyTrade._id
-                }
-                onStop={(id) => void stop(id)}
-              />
+              <CopyRow key={copyTrade._id} copyTrade={copyTrade} />
             ))}
           </div>
         ) : (

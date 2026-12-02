@@ -12,9 +12,11 @@ async function fetchMarketTickers(): Promise<MarketTicker[]> {
 
 export function useMarketTickers() {
   return useQuery({
-    queryKey: ["market-tickers"],
+    queryKey: ["category-market-prices"],
     queryFn: fetchMarketTickers,
-    refetchInterval: 30_000,
-    staleTime: 15_000,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+
   });
 }

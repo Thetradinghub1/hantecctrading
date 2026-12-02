@@ -1,4 +1,4 @@
-export type PlanMarket = "FOREX" | "XAU" | "MIXED";
+export type PlanCategory = "FOREX" | "XAUUSD" | "XAGUSD" | "ELITE 1" | "Commodities";
 
 export interface InvestmentPlan {
   _id: string;
@@ -8,9 +8,8 @@ export interface InvestmentPlan {
   durationDays: number;
   minAmountUSD: number;
   maxAmountUSD: number;
-  market: PlanMarket;
   assets: string[];
-  ticker: string;
+  ticker: PlanCategory;
   side: "BUY" | "SELL";
   isActive: boolean;
   updatedBy: string;

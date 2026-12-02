@@ -77,6 +77,7 @@ function matchesDate(dateValue: string, filter: DateFilter) {
 export default function TransactionsScreen() {
   const [page, setPage] = useState(1);
   const transactionsQuery = useTransactions(page);
+  console.log(transactionsQuery.data)
   const pendingDepositsQuery = useDeposits({ status: "pending", page });
   const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
   const transactions: Transaction[] = [

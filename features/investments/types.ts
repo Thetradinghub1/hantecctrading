@@ -30,6 +30,7 @@ export interface Investment {
   market?: string;
   ticker?: string;
   tradeType?: "BUY" | "SELL";
+  side?: "BUY" | "SELL";
   expectedYield?: number;
   asset?: Asset;
   createdAt?: string;

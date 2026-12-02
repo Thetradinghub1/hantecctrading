@@ -35,12 +35,12 @@ export function useCreateWithdrawal() {
       qc.invalidateQueries({ queryKey: ["withdrawals"] });
       qc.invalidateQueries({ queryKey: ["wallets"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["all-dashboard-data"] });
     },
     onError: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["withdrawals"] }),
         qc.invalidateQueries({ queryKey: ["wallets"] }),
-        qc.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
     },
   });

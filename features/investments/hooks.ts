@@ -12,6 +12,8 @@ export function useInvestments(
 ) {
   return useQuery({
     queryKey: ["investments", params],
+    // Floating profit follows the market price, so refresh open positions regularly.
+    refetchInterval: 15_000,
     queryFn: async () =>
       (
         await api.get<ApiListResponse<Investment>>("/api/v1/investments", {

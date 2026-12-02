@@ -26,6 +26,9 @@ import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
 import TradingDeskSection from "./TradingDeskSection";
 import { useAllDashboardData } from "@/features/dashboard/hooks";
+import { useWallets } from "@/features/wallets/hooks";
+import { useDeposits } from "@/features/deposits/hooks";
+import { useWithdrawals } from "@/features/withdrawals/hooks";
 
 /* -------------------------------------------------------------------------- */
 /*  Helpers                                                                   */
@@ -353,6 +356,9 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
 export default function DashboardScreen() {
   const shouldReduceMotion = useReducedMotion();
   const dashboard = useAllDashboardData();
+  const wallets = useWallets();
+  const pendingDepositsQuery = useDeposits({ status: "pending", page: 1 });
+  const pendingWithdrawalsQuery = useWithdrawals({ page: 1 });
 
   if (dashboard.isPending)
     return <LoadingIndicator label="Loading your dashboard…" className="p-4" />;
@@ -372,41 +378,52 @@ export default function DashboardScreen() {
   const pending = data.pending ?? {};
   const investments = Array.isArray(data.activeInvestments) ? data.activeInvestments : [];
   const closedInvestments = Array.isArray(data.closedInvestments) ? data.closedInvestments : [];
-  const recentRows = Array.isArray(data.recentActivity) ? data.recentActivity : [];
+  const recentRows = Array.isArray(data.recentActivity) ? data.recentActivity.slice(0, 5) : [];
 
-  // "Available balance" must match the header balance: funds that are free to spend, excluding
-  // money that is invested or reserved for pending withdrawals.
-  const availableBalance = toNumber(account.availableBalance ?? account.freeMargin ?? userData.walletBalance);
+  const totalBalance = toNumber(wallets.data?.balance);
   const investedAmount = toNumber(account.totalInvested ?? data.investmentSummary?.totalInvested);
   const floatingProfit = toNumber(account.totalFloatingProfit ?? data.investmentSummary?.totalFloatingProfit);
-  const freeMargin = toNumber(account.freeMargin ?? account.availableBalance ?? userData.walletBalance);
+  const freeMargin = totalBalance;
   const openPositions = toNumber(account.activePositionCount ?? investments.length);
-  const pendingDepositAmount = toNumber(pending.depositsAmount ?? pending.depositAmount);
-  const pendingWithdrawalAmount = toNumber(pending.withdrawalsAmount ?? pending.withdrawalAmount);
-  const pendingDepositCount = toNumber(pending.depositsCount ?? pending.depositCount);
-  const pendingWithdrawalCount = toNumber(pending.withdrawalsCount ?? pending.withdrawalCount);
+  const pendingDepositRows = pendingDepositsQuery.data?.data ?? [];
+  const pendingWithdrawalRows = (pendingWithdrawalsQuery.data?.data ?? []).filter(
+    (withdrawal) => withdrawal.status === "pending" || withdrawal.status === "approved",
+  );
+  const pendingDepositAmount = pendingDepositRows.reduce(
+    (sum, deposit) => sum + (toNumber(deposit.amountUSD) ?? 0),
+    0,
+  );
+  const pendingWithdrawalAmount = pendingWithdrawalRows.reduce(
+    (sum, withdrawal) => sum + (toNumber(withdrawal.amountUSD) ?? 0),
+    0,
+  );
+  const pendingDepositCount =
+    pendingDepositsQuery.data?.pagination.total ?? pendingDepositRows.length;
+  // Keep the count and amount based on the exact same in-progress records.
+  // pagination.total includes completed/rejected records, so it must not be used here.
+  const pendingWithdrawalCount = pendingWithdrawalRows.length;
 
   const firstName = String(userData.name ?? userData.fullName ?? "").trim().split(" ")[0] || undefined;
 
   const stats = [
     {
       label: "Active investments",
-      value: String(openPositions ?? investments.length),
-      note: `${closedInvestments.length} closed`,
+      value: formatUsd(investedAmount),
+      note: `${openPositions ?? investments.length} open positions · ${closedInvestments.length} closed`,
       icon: BriefcaseBusiness,
       color: "bg-violet-100 text-violet-700",
     },
     {
       label: "Pending deposits",
-      value: pendingDepositAmount === null ? String(pendingDepositCount ?? 0) : formatUsd(pendingDepositAmount),
-      note: `${pendingDepositCount ?? 0} awaiting review`,
+      value: pendingDepositsQuery.isPending ? "Loading…" : formatUsd(pendingDepositAmount),
+      note: `${pendingDepositCount} awaiting review`,
       icon: ArrowDownLeft,
       color: "bg-emerald-100 text-emerald-700",
     },
     {
       label: "Pending withdrawals",
-      value: pendingWithdrawalAmount === null ? String(pendingWithdrawalCount ?? 0) : formatUsd(pendingWithdrawalAmount),
-      note: `${pendingWithdrawalCount ?? 0} in progress`,
+      value: pendingWithdrawalsQuery.isPending ? "Loading…" : formatUsd(pendingWithdrawalAmount),
+      note: `${pendingWithdrawalCount} in progress`,
       icon: Clock3,
       color: "bg-amber-100 text-amber-700",
     },
@@ -434,7 +451,7 @@ export default function DashboardScreen() {
             </h1>
             <p className="mt-3 text-xs text-blue-100/80">Available balance</p>
             <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-              {formatUsd(availableBalance, "Balance unavailable")}
+              {formatUsd(totalBalance, "Balance unavailable")}
             </p>
             <p className="mt-2 text-xs text-blue-100/70">
               One USD balance shared across all assets.
@@ -465,7 +482,7 @@ export default function DashboardScreen() {
         invested={investedAmount}
         pnl={floatingProfit}
         openPositions={openPositions}
-        accountEquity={toNumber(account.equity ?? data.investmentSummary?.equity)}
+        accountEquity={(freeMargin ?? 0) + (investedAmount ?? 0) + (floatingProfit ?? 0)}
       />
 
       <MarketStrip />

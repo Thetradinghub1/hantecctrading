@@ -13,6 +13,7 @@ import {
   ArrowDownToLine,
   Award,
   TrendingUp,
+  CandlestickChart,
   ChartNoAxesCombined,
   X,
 } from "lucide-react";
@@ -63,6 +64,7 @@ const navGroups = [
         href: "/admin/deposit-addresses",
         icon: Wallet,
       },
+      { label: "Market prices", href: "/admin/market", icon: CandlestickChart },
     ],
   },
 ];

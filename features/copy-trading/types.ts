@@ -1,7 +1,5 @@
-import type { Asset } from "@/features/wallets/types";
 export interface CopyTradingInput {
   targetId: string;
-  asset: Asset;
   amountUSD: string;
 }
 import type { ExpertTrader } from "@/features/expert-traders/types";
@@ -13,7 +11,6 @@ export interface CopyTrade {
   targetId: string;
   targetName: string;
   targetSnapshot: ExpertTrader;
-  asset: Asset;
   amount?: string;
   amountUSD?: string;
   status: "active" | "closed";

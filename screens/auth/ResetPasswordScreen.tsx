@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useResetPassword } from "@/features/auth/hooks";
 
@@ -8,8 +8,19 @@ type Props = {
   token: string;
 };
 
-export default function ResetPasswordScreen({ token }: Props) {
+export default function ResetPasswordScreen({ token: queryToken }: Props) {
   const resetPassword = useResetPassword();
+  // The emailed link carries the token after a "#", which the server never sees, so read it here.
+  const [token, setToken] = useState(queryToken);
+  const [linkChecked, setLinkChecked] = useState(false);
+  useEffect(() => {
+    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
+    if (fromHash) setToken(fromHash);
+    // Keep the token out of the address bar and browser history once it has been read.
+    if (fromHash || window.location.search)
+      window.history.replaceState(null, "", window.location.pathname);
+    setLinkChecked(true);
+  }, []);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [completed, setCompleted] = useState(false);
@@ -38,7 +49,7 @@ export default function ResetPasswordScreen({ token }: Props) {
           Set a new password
         </h1>
 
-        {completed ? (
+        {!linkChecked ? null : completed ? (
           <div className="mt-5 space-y-4">
             <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
               Your password was reset successfully. Sign in with your new

@@ -27,7 +27,10 @@ export function useStartCopyTrade() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CopyTradingInput) =>
-      (await api.post<CopyTrade>("/api/v1/copy-trading", input)).data,
+      (await api.post<CopyTrade>("/api/v1/copy-trading", {
+        targetId: input.targetId,
+        amount: input.amountUSD,
+      })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["copy-trading"] });
       qc.invalidateQueries({ queryKey: ["wallets"] });

@@ -21,37 +21,13 @@ import type { InvestmentPlan } from "@/features/investment-plans/types";
 import { cleanDisplayName } from "@/shared/utils/display";
 import ConfirmDeleteDialog from "@/shared/ui/ConfirmDeleteDialog";
 
-const FOREX_PAIRS = [
-  // Major pairs
-  "EUR/USD",
-  "GBP/USD",
-  "USD/JPY",
-  "USD/CHF",
-  "USD/CAD",
-  "AUD/USD",
-  "NZD/USD",
-  // Popular minor (cross) pairs
-  "EUR/GBP",
-  "EUR/JPY",
-  "EUR/CHF",
-  "EUR/AUD",
-  "EUR/CAD",
-  "EUR/NZD",
-  "GBP/JPY",
-  "GBP/CHF",
-  "GBP/AUD",
-  "AUD/JPY",
-  "AUD/NZD",
-  "CAD/JPY",
-  "CHF/JPY",
-];
+const MARKET_CATEGORIES = ["FOREX", "XAUUSD", "XAGUSD", "ELITE 1", "Commodities"] as const;
 
 type PlanForm = {
   name: string;
   durationDays: string;
   minUsd: string;
   maxUsd: string;
-  market: "FOREX" | "XAU" | "MIXED" | "";
   assets: string;
   ticker: string;
   side: "BUY" | "SELL";
@@ -64,34 +40,13 @@ const emptyForm: PlanForm = {
   durationDays: "",
   minUsd: "",
   maxUsd: "",
-  market: "FOREX",
   assets: "",
-  ticker: FOREX_PAIRS[0],
+  ticker: "FOREX",
   side: "BUY",
   roiPercent: "",
   isActive: true,
 };
 
-
-const CRYPTO_PAIRS = [
-  "BTC/USDT",
-  "ETH/USDT",
-  "BNB/USDT",
-  "SOL/USDT",
-  "XRP/USDT",
-];
-
-const METAL_PAIRS = ["XAU/USD", "XAG/USD"];
-
-const ALL_TICKER_OPTIONS = [
-  ...FOREX_PAIRS,
-  ...CRYPTO_PAIRS,
-  ...METAL_PAIRS,
-];
-
-function getTickerOptions() {
-  return ALL_TICKER_OPTIONS;
-}
 
 const PLAN_ASSETS = [
   "BTC",
@@ -125,7 +80,6 @@ function toForm(plan: InvestmentPlan): PlanForm {
     durationDays: String(plan.durationDays),
     minUsd: String(plan.minAmountUSD),
     maxUsd: String(plan.maxAmountUSD),
-    market: plan.market,
     assets: plan.assets.join(", "),
     ticker: plan.ticker,
     side: plan.side,
@@ -194,11 +148,10 @@ export default function InvestmentPlansScreen() {
       assets.some((asset) => asset.length > 40) ||
       !form.name.trim() ||
       form.name.trim().length > 120 ||
-      !form.ticker.trim() ||
-      !form.market
+      !form.ticker.trim()
     ) {
       setFormValidationError(
-        "Enter a plan name, ticker, market, and valid supported assets.",
+        "Enter a plan name, market category, and valid supported assets.",
       );
       return;
     }
@@ -250,9 +203,8 @@ export default function InvestmentPlansScreen() {
       durationDays,
       minAmountUSD: minUsd,
       maxAmountUSD: maxUsd,
-      market: form.market as "FOREX" | "XAU" | "MIXED",
       assets,
-      ticker: form.ticker.trim(),
+      ticker: form.ticker as (typeof MARKET_CATEGORIES)[number],
       side: form.side,
       roiPercent,
       isActive: form.isActive,
@@ -289,8 +241,7 @@ export default function InvestmentPlansScreen() {
         durationDays: plan.durationDays,
       minAmountUSD: plan.minAmountUSD,
       maxAmountUSD: plan.maxAmountUSD,
-      market: plan.market,
-      assets: plan.assets,
+        assets: plan.assets,
       ticker: plan.ticker,
       side: plan.side,
       roiPercent: plan.roiPercent,
@@ -305,7 +256,7 @@ export default function InvestmentPlansScreen() {
     .map((asset) => asset.trim())
     .filter(Boolean);
   const assetOptions = [...new Set([...PLAN_ASSETS, ...selectedAssets])];
-  const tickerOptions = getTickerOptions();
+  const tickerOptions = MARKET_CATEGORIES;
 
   useEffect(() => {
     if (!assetMenuOpen) return;
@@ -431,7 +382,7 @@ export default function InvestmentPlansScreen() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-blue-200">
-                    {plan.market}
+                    {plan.ticker}
                   </p>
                   <h2 className="mt-1 truncate text-lg font-bold tracking-tight">
                     {cleanDisplayName(plan.name)}
@@ -671,23 +622,7 @@ export default function InvestmentPlansScreen() {
                 </select>
               </label>
               <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
-                Market
-                <select
-                  required
-                  value={form.market}
-                  onChange={(event) => {
-                    const market = event.target.value as PlanForm["market"];
-                    setForm({ ...form, market });
-                  }}
-                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                >
-                  <option value="FOREX">Forex — major &amp; minor pairs</option>
-                  <option value="XAU">Precious metals — Gold &amp; Silver</option>
-                  <option value="MIXED">Crypto — popular pairs</option>
-                </select>
-              </label>
-              <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
-                Trading pair / ticker
+                Market category
                 <select
                   required
                   value={form.ticker}
@@ -697,7 +632,7 @@ export default function InvestmentPlansScreen() {
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 >
                   <option value="" disabled>
-                    Select a trading pair
+                    Select a market category
                   </option>
                   {tickerOptions.map((ticker) => (
                     <option key={ticker} value={ticker}>
@@ -706,7 +641,7 @@ export default function InvestmentPlansScreen() {
                   ))}
                 </select>
                 <span className="mt-1 block text-[10px] font-normal text-slate-400">
-                  Forex pairs, 5 popular crypto pairs, Gold (XAU/USD), and Silver (XAG/USD).
+                  The selected category determines the market price used for this plan.
                 </span>
               </label>
               <label className="block text-xs font-semibold text-slate-700">

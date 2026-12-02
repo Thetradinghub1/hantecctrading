@@ -68,27 +68,6 @@ function formatDate(value?: string | null) {
       });
 }
 
-function formatDateTime(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      });
-}
-
-// The plan's asset list (e.g. "Stocks, Forex"), never the raw trading pair.
-function assetList(position: Investment) {
-  return Array.isArray(position.assets)
-    ? position.assets.join(", ")
-    : position.assets || position.targetSnapshot?.assets?.join(", ") || "";
-}
-
 function QueryMessage({
   loading,
   error,
@@ -142,20 +121,22 @@ function PositionTable({
     <div className="overflow-x-auto">
       <table
         aria-label="Investment positions"
-        className="w-full min-w-[1240px] text-left text-xs"
+        className="w-full min-w-[1100px] text-left text-xs"
       >
         <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
           <tr>
             {[
               "Investment",
+              "Direction",
+              "Plan",
               "Amount (USD)",
               "Entry price",
-              "Current market price",
-              "Floating profit",
+              "Current price",
+              "Net profit",
               "Maturity target",
-              "Expected yield",
-              "Maturity date",
-              "Position ID",
+              "ROI",
+              "Started",
+              "Ends",
             ].map((label) => (
               <th key={label} className="whitespace-nowrap px-4 py-3 font-semibold">
                 {label}
@@ -166,20 +147,21 @@ function PositionTable({
         <tbody className="divide-y divide-slate-100">
           {positions.map((position) => {
             const tradeType =
-              position.tradeType ?? position.targetSnapshot?.side ?? "—";
+              position.tradeType ??
+              position.side ??
+              position.targetSnapshot?.side ??
+              "—";
             const market =
-              position.market ??
+              position.ticker ??
               position.benchmark ??
-              position.targetSnapshot?.market ??
+              position.marketSymbol ??
+              position.targetSnapshot?.ticker ??
               "—";
             const planName =
               position.planName ??
               position.targetName ??
               position.targetSnapshot?.name ??
               "Investment";
-            const floatingProfit =
-              position.floatingProfit ?? position.netProfit;
-            const positionId = position.positionId ?? position.id;
             const roi =
               position.roi ??
               position.expectedYield ??
@@ -192,22 +174,24 @@ function PositionTable({
                 className="bg-white transition-colors hover:bg-slate-50"
               >
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold uppercase text-slate-900">{market}</p>
-                    <span
-                      className={`inline-flex rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase ${
-                        tradeType === "SELL"
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      {tradeType}
-                    </span>
-                  </div>
-                  <p className="mt-1 whitespace-nowrap text-[10px] text-slate-500">
-                    {[planName, assetList(position), formatDate(position.startDate)]
-                      .filter((part) => part && part !== "—")
-                      .join(" · ")}
+                  <p className="font-bold text-slate-900">{market}</p>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  <span
+                    className={`inline-flex rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                      tradeType === "SELL"
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : tradeType === "BUY"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-slate-200 bg-slate-50 text-slate-500"
+                    }`}
+                  >
+                    {tradeType}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-slate-600">
+                  <p className="font-semibold text-slate-800">
+                    {planName}
                   </p>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">
@@ -219,36 +203,28 @@ function PositionTable({
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  <p>{formatQuote(position.currentMarketPrice)}</p>
-                  <p className="mt-1 text-[9px] text-slate-500">
-                    Updated {formatDateTime(position.priceUpdatedAt)}
-                  </p>
+                  {formatQuote(position.currentMarketPrice)}
                 </td>
                 <td
                   className={`whitespace-nowrap px-4 py-3 font-semibold tabular-nums ${
-                    floatingProfit >= 0
+                    position.netProfit >= 0
                       ? "text-emerald-700"
                       : "text-rose-700"
                   }`}
                 >
-                  {formatAmount(floatingProfit)}
+                  {formatAmount(position.netProfit)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
                   {formatUsdTarget(position.maturityTarget)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">
-                  +{roi}% ROI ({planName})
+                  {roi}%
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                  {formatDate(position.maturityDate ?? position.endDate)}
+                  {formatDate(position.startDate)}
                 </td>
-                <td
-                  className="whitespace-nowrap px-4 py-3 font-mono text-slate-700"
-                  title={positionId}
-                >
-                  {positionId.length > 12
-                    ? positionId.slice(0, 8).toUpperCase()
-                    : positionId}
+                <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                  {formatDate(position.endDate)}
                 </td>
               </tr>
             );
@@ -619,7 +595,7 @@ export default function TradingDeskSection() {
                         {position.planName}
                       </p>
                       <p className="mt-1 text-[9px] text-slate-500">
-                        {assetList(position)}
+                        {position.benchmark} · {position.marketSymbol}
                       </p>
                       <p className="mt-1 text-[9px] tabular-nums text-slate-600">
                         {formatQuote(position.currentMarketPrice)}{" "}
@@ -658,7 +634,7 @@ export default function TradingDeskSection() {
               </li>
               <li>
                 Investments open immediately and debit the USD amount from
-                your USDT wallet.
+                your balance.
               </li>
               <li>
                 Withdrawals reserve funds while pending; rejected requests

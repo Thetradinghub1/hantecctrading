@@ -119,8 +119,169 @@ export default function InvestScreen() {
     }));
   };
 
+  // Users who already have positions see them first; new users see the plans first.
+  const hasInvestments = (investments.data?.pagination.total ?? 0) > 0;
+  const portfolio = (
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-600">
+            Your portfolio
+          </p>
+          <h2 className="mt-1 text-base font-semibold text-slate-900">
+            My investments
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {(investments.data?.pagination.total ?? 0).toLocaleString("en-US")}{" "}
+            total investments
+          </p>
+        </div>
+      </div>
+
+      {investments.isPending ? (
+        <div className="p-4">
+          <LoadingIndicator label="Loading your investments…" />
+        </div>
+      ) : investments.error ? (
+        <p
+          role="alert"
+          className="m-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          {investments.error.message}
+        </p>
+      ) : investments.data?.data.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1180px] text-left text-xs">
+            <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
+              <tr>
+                {[
+                  "Plan",
+                  "Status",
+                  "Amount (USD)",
+                  "Instrument",
+                  "Entry price",
+                  "Current price",
+                  "Net profit",
+                  "Maturity target",
+                  "ROI",
+                  "Started",
+                  "Ends",
+                ].map((label) => (
+                  <th
+                    key={label}
+                    className="whitespace-nowrap px-4 py-3 font-semibold"
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {investments.data.data.map((investment) => {
+                const statusClass =
+                  investment.status === "active"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-600";
+
+                return (
+                  <tr
+                    key={investment.id}
+                    className="text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">
+                        {cleanDisplayName(investment.planName)}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold capitalize ${statusClass}`}
+                      >
+                        {investment.status}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
+                      {formatUsdTarget(investment.amount)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold">
+                      {investment.marketSymbol}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {formatQuote(
+                        investment.entryPrice ?? investment.initialPrice,
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      <p>{formatQuote(investment.currentMarketPrice)}</p>
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        Updated {formatDateTime(investment.priceUpdatedAt)}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
+                      {formatUsdTarget(investment.netProfit)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {formatUsdTarget(investment.maturityTarget)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {investment.roi}%
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {formatDate(investment.startDate)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {formatDate(investment.endDate)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="px-4 py-9 text-center">
+          <p className="text-sm font-semibold text-slate-800">
+            No investments yet
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Investments you open from the plans above will appear here.
+          </p>
+        </div>
+      )}
+
+      {investments.data?.pagination &&
+        investments.data.pagination.totalPages > 1 && (
+          <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+            <p className="text-xs text-slate-500">
+              Page {investments.data.pagination.page} of{" "}
+              {investments.data.pagination.totalPages}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={!investments.data.pagination.hasPreviousPage}
+                onClick={() => setInvestmentPage((current) => current - 1)}
+                className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={!investments.data.pagination.hasNextPage}
+                onClick={() => setInvestmentPage((current) => current + 1)}
+                className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </footer>
+        )}
+    </section>
+  );
+
   return (
     <main className="mx-auto w-full space-y-6">
+      {hasInvestments && portfolio}
       <header className="rounded-3xl border border-slate-200 bg-gradient-to-br from-blue-50 via-white to-white px-6 py-8">
         <span className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-blue-700">
           <Sparkles size={12} /> Investment plans
@@ -129,7 +290,7 @@ export default function InvestScreen() {
           Choose an allocation plan
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-          Enter the USD amount to invest from your USDT wallet.
+          Enter the USD amount to invest from your balance.
         </p>
       </header>
 
@@ -206,7 +367,7 @@ export default function InvestScreen() {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] font-medium text-slate-500">
-                  {plan.market} · {plan.ticker}
+                  {plan.ticker}
                 </p>
               </div>
             </div>
@@ -328,161 +489,7 @@ export default function InvestScreen() {
         </p>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-600">
-              Your portfolio
-            </p>
-            <h2 className="mt-1 text-base font-semibold text-slate-900">
-              My investments
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {(investments.data?.pagination.total ?? 0).toLocaleString("en-US")}{" "}
-              total investments
-            </p>
-          </div>
-        </div>
-
-        {investments.isPending ? (
-          <div className="p-4">
-            <LoadingIndicator label="Loading your investments…" />
-          </div>
-        ) : investments.error ? (
-          <p
-            role="alert"
-            className="m-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-          >
-            {investments.error.message}
-          </p>
-        ) : investments.data?.data.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1180px] text-left text-xs">
-              <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
-                <tr>
-                  {[
-                    "Plan",
-                    "Status",
-                    "Amount (USD)",
-                    "Instrument",
-                    "Entry price",
-                    "Current price",
-                    "Net profit",
-                    "Maturity target",
-                    "ROI",
-                    "Started",
-                    "Ends",
-                  ].map((label) => (
-                    <th
-                      key={label}
-                      className="whitespace-nowrap px-4 py-3 font-semibold"
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {investments.data.data.map((investment) => {
-                  const statusClass =
-                    investment.status === "active"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-slate-100 text-slate-600";
-
-                  return (
-                    <tr
-                      key={investment.id}
-                      className="text-slate-700 transition-colors hover:bg-slate-50"
-                    >
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">
-                          {cleanDisplayName(investment.planName)}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-bold capitalize ${statusClass}`}
-                        >
-                          {investment.status}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
-                        {formatUsdTarget(investment.amount)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                        {investment.marketSymbol}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                        {formatQuote(
-                          investment.entryPrice ?? investment.initialPrice,
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                        <p>{formatQuote(investment.currentMarketPrice)}</p>
-                        <p className="mt-1 text-[10px] text-slate-500">
-                          Updated {formatDateTime(investment.priceUpdatedAt)}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
-                        {formatUsdTarget(investment.netProfit)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                        {formatUsdTarget(investment.maturityTarget)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                        {investment.roi}%
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(investment.startDate)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(investment.endDate)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="px-4 py-9 text-center">
-            <p className="text-sm font-semibold text-slate-800">
-              No investments yet
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Investments you open from the plans above will appear here.
-            </p>
-          </div>
-        )}
-
-        {investments.data?.pagination &&
-          investments.data.pagination.totalPages > 1 && (
-            <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-              <p className="text-xs text-slate-500">
-                Page {investments.data.pagination.page} of{" "}
-                {investments.data.pagination.totalPages}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={!investments.data.pagination.hasPreviousPage}
-                  onClick={() => setInvestmentPage((current) => current - 1)}
-                  className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={!investments.data.pagination.hasNextPage}
-                  onClick={() => setInvestmentPage((current) => current + 1)}
-                  className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            </footer>
-          )}
-      </section>
+      {!hasInvestments && portfolio}
     </main>
   );
 }

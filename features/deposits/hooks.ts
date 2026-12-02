@@ -58,6 +58,7 @@ export function useCreateDeposit() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["deposits"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["all-dashboard-data"] });
     },
   });
 }
@@ -69,6 +70,7 @@ export function useSubmitDeposit() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["deposits"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["all-dashboard-data"] });
     },
   });
 }
@@ -134,6 +136,7 @@ export function useDeleteAdminDeposit() {
       qc.invalidateQueries({ queryKey: ["admin", "deposits"] });
       qc.invalidateQueries({ queryKey: ["deposits"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["all-dashboard-data"] });
       qc.invalidateQueries({ queryKey: ["admin", "audit-logs"] });
     },
   });

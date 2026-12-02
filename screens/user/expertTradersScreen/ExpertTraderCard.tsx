@@ -76,6 +76,30 @@ export default function ExpertTraderCard({
         </span>
       </div>
 
+      <div className="relative mt-3 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border border-emerald-100 bg-emerald-50/70 p-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Performance</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">
+            {trader.percentageChange == null ? "—" : `${trader.percentageChange > 0 ? "+" : ""}${trader.percentageChange}%`}
+          </p>
+        </div>
+        <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-blue-700">Followers</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">{trader.copiers.toLocaleString("en-US")}</p>
+        </div>
+        <div className="rounded-lg border border-slate-100 bg-white/80 p-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Win rate</p>
+          <p className="mt-1 text-sm font-bold text-slate-900">{trader.winRate == null ? "—" : `${trader.winRate}%`}</p>
+        </div>
+        <div className="rounded-lg border border-slate-100 bg-white/80 p-2.5">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Risk level</p>
+          <p className="mt-1 text-sm font-bold capitalize text-slate-900">{trader.risk ?? "—"}</p>
+        </div>
+      </div>
+      {trader.tradeStyle && (
+        <p className="relative mt-2 text-[10px] text-slate-500">Trading style: <span className="font-semibold text-slate-700">{trader.tradeStyle}</span></p>
+      )}
+
       <div className="relative mt-3 flex-1 rounded-lg border border-slate-100 bg-white/75 p-3">
         <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
           About

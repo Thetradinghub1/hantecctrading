@@ -30,9 +30,8 @@ export interface AdminInvestmentPlanInput {
   durationDays: number;
   minAmountUSD: number;
   maxAmountUSD: number;
-  market: "FOREX" | "XAU" | "MIXED";
   assets: string[];
-  ticker: string;
+  ticker: "FOREX" | "XAUUSD" | "XAGUSD" | "ELITE 1" | "Commodities";
   side: "BUY" | "SELL";
   isActive: boolean;
 }
