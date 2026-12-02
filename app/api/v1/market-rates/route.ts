@@ -13,7 +13,7 @@ const COINS = [
 const API_ORIGIN = (
   process.env.TRADE_API_ORIGIN ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://trade-lab-topaz.vercel.app"
+  "http://localhost:3001"
 ).replace(/\/$/, "");
 
 type Ticker = {
@@ -30,7 +30,16 @@ async function fromCoinGecko(): Promise<Ticker[]> {
   const ids = COINS.map((c) => c.id).join(",");
   const res = await fetch(
     `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`,
-    { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000), cache: "no-store" },
+    {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; TradeApp/1.0)",
+        // Optional free demo key (https://www.coingecko.com/en/api) avoids shared-IP rate limits on hosts.
+        ...(process.env.COINGECKO_API_KEY ? { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY } : {}),
+      },
+      signal: AbortSignal.timeout(6000),
+      cache: "no-store",
+    },
   );
   if (!res.ok) throw new Error(`CoinGecko responded ${res.status}`);
   const data = await res.json();
@@ -53,7 +62,36 @@ async function fromCoinGecko(): Promise<Ticker[]> {
   return rows;
 }
 
-// Fallback: the Nest backend's own market snapshot (GET /api/v1/market/price).
+// Second source: Binance's public market-data mirror (no key needed, works from most hosts).
+async function fromBinance(): Promise<Ticker[]> {
+  const pairs = COINS.map((c) => `${c.symbol.replace("USD", "")}USDT`);
+  const url = `https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(pairs))}`;
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(6000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Binance responded ${res.status}`);
+  const list: Array<{ symbol: string; lastPrice: string; priceChangePercent: string }> = await res.json();
+  const now = new Date().toISOString();
+  const rows = COINS.flatMap((c) => {
+    const row = list.find((t) => t.symbol === `${c.symbol.replace("USD", "")}USDT`);
+    if (!row) return [];
+    return [{
+      id: c.id,
+      name: c.name,
+      symbol: c.symbol,
+      rate: String(Number(row.lastPrice)),
+      variance24h: Number(row.priceChangePercent).toFixed(2),
+      createdAt: now,
+      updatedAt: now,
+    }];
+  });
+  if (rows.length === 0) throw new Error("Binance returned no prices");
+  return rows;
+}
+
+// Last resort: the Nest backend's own market snapshot (GET /api/v1/market/price).
 async function fromBackend(): Promise<Ticker[]> {
   const res = await fetch(`${API_ORIGIN}/api/v1/market/price`, {
     headers: { Accept: "application/json" },
@@ -62,12 +100,12 @@ async function fromBackend(): Promise<Ticker[]> {
   });
   if (!res.ok) throw new Error(`Backend market/price responded ${res.status}`);
   const body = await res.json();
-  const list: Array<{ symbol: string; price: number; change: number }> = body?.ticker ?? [];
+  const list: Array<{ category: string; price: number; change: number }> = body?.ticker ?? [];
   const now = new Date().toISOString();
   const rows = list.map((t) => ({
-    id: t.symbol,
-    name: t.symbol,
-    symbol: t.symbol,
+    id: t.category,
+    name: t.category,
+    symbol: t.category,
     rate: String(t.price),
     variance24h: Number(t.change).toFixed(2),
     createdAt: now,
@@ -77,11 +115,16 @@ async function fromBackend(): Promise<Ticker[]> {
   return rows;
 }
 
+// Serve the last good result if every source fails briefly (e.g. a rate limit).
+let lastGood: { rows: Ticker[]; at: number } | null = null;
+
 export async function GET() {
   const errors: string[] = [];
-  for (const source of [fromCoinGecko, fromBackend]) {
+  for (const source of [fromCoinGecko, fromBinance, fromBackend]) {
     try {
-      return NextResponse.json(await source(), {
+      const rows = await source();
+      lastGood = { rows, at: Date.now() };
+      return NextResponse.json(rows, {
         headers: { "Cache-Control": "s-maxage=30, stale-while-revalidate=60" },
       });
     } catch (e) {
@@ -90,8 +133,10 @@ export async function GET() {
       console.error("[market-rates]", msg);
     }
   }
+  if (lastGood && Date.now() - lastGood.at < 10 * 60_000)
+    return NextResponse.json(lastGood.rows, { headers: { "Cache-Control": "no-store" } });
   return NextResponse.json(
     { message: "Market rates are temporarily unavailable.", details: errors },
-    { status: 502 },
+    { status: 502, headers: { "Cache-Control": "no-store" } },
   );
 }
