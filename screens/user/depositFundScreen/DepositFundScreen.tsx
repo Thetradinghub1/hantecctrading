@@ -433,8 +433,6 @@ export default function DepositFundScreen() {
             </aside>
           </div>
         )}
-
-
       </section>
     </main>
   );
