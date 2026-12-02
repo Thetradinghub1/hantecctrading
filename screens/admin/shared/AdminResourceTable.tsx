@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { DollarSign, Pencil, Search, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { DollarSign, Eye, Pencil, Search, Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AdminRow } from "../adminScreen/adminData";
 import type { Pagination } from "@/shared/types/api";
@@ -14,12 +15,40 @@ const usdFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+function cellText(row: AdminRow, key: keyof AdminRow) {
+  if (key === "amount") {
+    if (row.amount === null) return "—";
+    if (row.amountDisplay) return row.amountDisplay;
+    if (typeof row.amount === "number" && Number.isFinite(row.amount)) {
+      return usdFormat.format(row.amount);
+    }
+    return "USD amount unavailable";
+  }
+  return String(row[key] ?? "—");
+}
+
+function statusClass(status: string) {
+  const value = status.toLowerCase();
+  if (["active", "approved", "completed"].includes(value)) {
+    return "bg-emerald-50 text-emerald-700";
+  }
+  if (["inactive", "draft"].includes(value)) return "bg-slate-100 text-slate-600";
+  if (["rejected", "suspended"].includes(value)) return "bg-rose-50 text-rose-700";
+  return "bg-blue-50 text-blue-700";
+}
+
 type Props = {
   title: string;
   description: string;
   resource: string;
   rows: AdminRow[];
   columns: Column[];
+  /**
+   * When provided, each row gets an eye button that opens a modal listing
+   * these fields. Use it to keep `columns` short and show the rest on demand.
+   */
+  detailColumns?: Column[];
+  detailTitle?: (row: AdminRow) => string;
   headerAction?: ReactNode;
   statuses?: string[];
   /** Status the filter starts on, e.g. "Active" to hide deactivated rows. */
@@ -50,6 +79,8 @@ export default function AdminResourceTable({
   resource,
   rows,
   columns,
+  detailColumns,
+  detailTitle,
   headerAction,
   statuses = [],
   defaultStatus = "all",
@@ -74,6 +105,7 @@ export default function AdminResourceTable({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(defaultStatus);
   const [type, setType] = useState("all");
+  const [viewing, setViewing] = useState<AdminRow | null>(null);
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
@@ -91,6 +123,24 @@ export default function AdminResourceTable({
       );
     });
   }, [rows, search, status, type]);
+
+  const hasActions = Boolean(
+    detailColumns ||
+      actionLabel ||
+      secondaryActionLabel ||
+      editAction ||
+      deleteAction ||
+      balanceActionLabel,
+  );
+
+  useEffect(() => {
+    if (!viewing) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setViewing(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewing]);
 
   function renderDeleteButton(row: AdminRow) {
     if (!deleteAction || (deleteActionLabel && !deleteActionLabel(row))) {
@@ -180,7 +230,9 @@ export default function AdminResourceTable({
         </p>
       )}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1180px] text-left text-xs">
+        <table
+          className={`w-full text-left text-xs ${detailColumns ? "min-w-[640px]" : "min-w-[1180px]"}`}
+        >
           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
             <tr>
               {columns.map((column) => (
@@ -192,11 +244,7 @@ export default function AdminResourceTable({
                 </th>
               ))}
               <th className="px-4 py-3 font-semibold">Status</th>
-              {(actionLabel ||
-                secondaryActionLabel ||
-                editAction ||
-                deleteAction ||
-                balanceActionLabel) && (
+              {hasActions && (
                 <th className="w-40 whitespace-nowrap px-4 py-3 text-right font-semibold">
                   Actions
                 </th>
@@ -208,18 +256,7 @@ export default function AdminResourceTable({
               ? Array.from({ length: 4 }, (_, index) => (
                   <tr key={`skeleton-${index}`}>
                     {Array.from(
-                      {
-                        length:
-                          columns.length +
-                          1 +
-                          (actionLabel ||
-                          secondaryActionLabel ||
-                          editAction ||
-                          deleteAction ||
-                          balanceActionLabel
-                            ? 1
-                            : 0),
-                      },
+                      { length: columns.length + 1 + (hasActions ? 1 : 0) },
                       (_, cellIndex) => (
                         <td key={cellIndex} className="px-4 py-4">
                           <div
@@ -231,108 +268,96 @@ export default function AdminResourceTable({
                   </tr>
                 ))
               : filtered.map((row) => (
-              <tr
-                key={row.id}
-                className="transition-colors hover:bg-blue-50/40"
-              >
-                {columns.map((column) => (
-                  <td
-                    key={column.key}
-                    title={String(row[column.key] ?? "")}
-                    className={`max-w-[190px] px-4 py-3 align-middle text-slate-700 ${["id", "name", "detail"].includes(column.key) ? "truncate whitespace-nowrap" : "whitespace-nowrap"} ${column.key === "amount" ? "font-bold text-slate-950" : ""}`}
+                  <tr
+                    key={row.id}
+                    className="transition-colors hover:bg-blue-50/40"
                   >
-                    {column.key === "amount"
-                      ? row.amount === null
-                        ? "—"
-                        : row.amountDisplay
-                          ? row.amountDisplay
-                        : typeof row.amount === "number" &&
-                            Number.isFinite(row.amount)
-                          ? usdFormat.format(row.amount)
-                          : "USD amount unavailable"
-                      : String(row[column.key] ?? "—")}
-                  </td>
-                ))}
-                <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${["active", "approved", "completed"].includes(row.status.toLowerCase()) ? "bg-emerald-50 text-emerald-700" : ["inactive", "draft"].includes(row.status.toLowerCase()) ? "bg-slate-100 text-slate-600" : ["rejected", "suspended"].includes(row.status.toLowerCase()) ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700"}`}
-                  >
-                    {row.status}
-                  </span>
-                </td>
-                {(actionLabel ||
-                  secondaryActionLabel ||
-                  editAction ||
-                  deleteAction ||
-                  balanceActionLabel) && (
-                  <td className="whitespace-nowrap px-4 py-3 text-right align-middle">
-                    <div className="flex justify-end gap-1.5">
-                      {actionLabel?.(row) && (
-                        <button
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={() => onAction?.(row)}
-                          className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
-                        >
-                          {actionLabel(row)}
-                        </button>
-                      )}
-                      {deleteBeforeEdit && renderDeleteButton(row)}
-                      {editAction &&
-                        (!editActionLabel || editActionLabel(row)) && (
-                        <button
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={() => editAction(row)}
-                          aria-label={`${editActionLabel?.(row) ?? "Edit"} ${row.name ?? resource}`}
-                          title={editActionLabel?.(row) ?? "Edit"}
-                          className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                        </button>
-                        )}
-                      {balanceActionLabel?.(row) && (
-                        <button
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={() => onBalanceAction?.(row)}
-                          aria-label={`${balanceActionLabel(row)} ${row.name ?? resource}`}
-                          title={balanceActionLabel(row) ?? "Edit balance"}
-                          className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
-                        >
-                          <DollarSign size={14} aria-hidden="true" />
-                        </button>
-                      )}
-                      {!deleteBeforeEdit && renderDeleteButton(row)}
-                      {secondaryActionLabel?.(row) && (
-                        <button
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={() => onSecondaryAction?.(row)}
-                          className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                        >
-                          {secondaryActionLabel(row)}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                )}
-              </tr>
+                    {columns.map((column) => (
+                      <td
+                        key={column.key}
+                        title={String(row[column.key] ?? "")}
+                        className={`max-w-[190px] px-4 py-3 align-middle text-slate-700 ${["id", "name", "accountName", "detail"].includes(column.key) ? "truncate whitespace-nowrap" : "whitespace-nowrap"} ${column.key === "amount" ? "font-bold text-slate-950" : ""}`}
+                      >
+                        {cellText(row, column.key)}
+                      </td>
+                    ))}
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass(row.status)}`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                    {hasActions && (
+                      <td className="whitespace-nowrap px-4 py-3 text-right align-middle">
+                        <div className="flex justify-end gap-1.5">
+                          {detailColumns && (
+                            <button
+                              type="button"
+                              onClick={() => setViewing(row)}
+                              aria-label={`View details for ${row.name ?? resource}`}
+                              title="View details"
+                              className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-100"
+                            >
+                              <Eye size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                          {actionLabel?.(row) && (
+                            <button
+                              type="button"
+                              disabled={actionsDisabled}
+                              onClick={() => onAction?.(row)}
+                              className={`rounded-md border px-2.5 py-1.5 text-[10px] font-semibold disabled:opacity-50 ${["close", "deactivate", "suspend", "reject", "delete"].includes(actionLabel(row)?.toLowerCase() ?? "") ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : actionLabel(row)?.toLowerCase() === "activate" ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                            >
+                              {actionLabel(row)}
+                            </button>
+                          )}
+                          {deleteBeforeEdit && renderDeleteButton(row)}
+                          {editAction &&
+                            (!editActionLabel || editActionLabel(row)) && (
+                              <button
+                                type="button"
+                                disabled={actionsDisabled}
+                                onClick={() => editAction(row)}
+                                aria-label={`${editActionLabel?.(row) ?? "Edit"} ${row.name ?? resource}`}
+                                title={editActionLabel?.(row) ?? "Edit"}
+                                className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+                              >
+                                <Pencil size={14} aria-hidden="true" />
+                              </button>
+                            )}
+                          {balanceActionLabel?.(row) && (
+                            <button
+                              type="button"
+                              disabled={actionsDisabled}
+                              onClick={() => onBalanceAction?.(row)}
+                              aria-label={`${balanceActionLabel(row)} ${row.name ?? resource}`}
+                              title={balanceActionLabel(row) ?? "Edit balance"}
+                              className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+                            >
+                              <DollarSign size={14} aria-hidden="true" />
+                            </button>
+                          )}
+                          {!deleteBeforeEdit && renderDeleteButton(row)}
+                          {secondaryActionLabel?.(row) && (
+                            <button
+                              type="button"
+                              disabled={actionsDisabled}
+                              onClick={() => onSecondaryAction?.(row)}
+                              className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              {secondaryActionLabel(row)}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
                 ))}
             {!loading && filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={
-                    columns.length +
-                    1 +
-                    (actionLabel ||
-                    secondaryActionLabel ||
-                    editAction ||
-                    deleteAction ||
-                    balanceActionLabel
-                      ? 1
-                      : 0)
-                  }
+                  colSpan={columns.length + 1 + (hasActions ? 1 : 0)}
                   className="px-4 py-12 text-center text-sm text-slate-500"
                 >
                   No {resource} found.
@@ -366,6 +391,82 @@ export default function AdminResourceTable({
           </div>
         </footer>
       )}
+      {viewing &&
+        detailColumns &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setViewing(null);
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="row-details-title"
+              className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[.14em] text-blue-700">
+                    {resource}
+                  </p>
+                  <h2
+                    id="row-details-title"
+                    className="mt-0.5 truncate text-base font-semibold text-slate-900"
+                  >
+                    {detailTitle?.(viewing) ?? viewing.name ?? "Details"}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close details"
+                  onClick={() => setViewing(null)}
+                  className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <dl className="grid gap-px overflow-y-auto bg-slate-100 sm:grid-cols-2">
+                {detailColumns.map((column) => (
+                  <div key={column.key} className="bg-white px-4 py-3">
+                    <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      {column.label}
+                    </dt>
+                    <dd
+                      className={`mt-1 break-words text-xs text-slate-900 ${column.key === "amount" ? "font-bold" : ""}`}
+                    >
+                      {cellText(viewing, column.key)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="bg-white px-4 py-3">
+                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Status
+                  </dt>
+                  <dd className="mt-1">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusClass(viewing.status)}`}
+                    >
+                      {viewing.status}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+              <div className="flex justify-end border-t border-slate-100 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setViewing(null)}
+                  className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

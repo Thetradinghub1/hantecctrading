@@ -40,6 +40,7 @@ export function useCreateWithdrawal() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["withdrawals"] }),
         qc.invalidateQueries({ queryKey: ["wallets"] }),
+        qc.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
     },
   });

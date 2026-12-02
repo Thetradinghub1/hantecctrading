@@ -4,7 +4,7 @@ Each endpoint below shows the HTTP success status and the JSON body in the forma
 
 Paginated endpoints return `data` and `pagination`. The examples show one result on page 1. An empty result set has `data: []`, `total: 0`, and `totalPages: 0`.
 
-The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment requests use a numeric USD `amount` debited from the user's USDT wallet. In ledger responses, `amount` is the native-asset quote at fixed simulation rates; use `amountUSD` for its USD value and `balanceDeltaUSD` for balance changes in new ledger entries. Older records may only have a native `amount`, in which case the UI reports the USD amount as unavailable. Copy-trade `asset` selects a market and deposit/withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
+The wallet endpoint returns one shared USD balance object with `currency`, `balance`, `reserved`, and `invested`; `balance` is the available USD amount. Most monetary inputs use `amountUSD`; investment requests use a numeric USD `amount` debited from the user's USDT wallet. Deposit and transaction GET responses include the owner's `accountName`; transaction `amount` is in the native asset, `amountUSD` is its USD value, and `delta` contains balance changes. Some older ledger responses may omit `amountUSD` or use `balanceDeltaUSD`. Copy-trade `asset` selects a market and deposit/withdrawal asset fields select a network. Deposit conversion is handled by the backend; older ledger entries may retain `delta`.
 
 Send `X-App-Request: sandbox` with mutations. The browser uses the HTTP-only `lab_access` and `lab_refresh` cookies for session handling. Enable credentialed requests where needed.
 
@@ -403,6 +403,7 @@ One entry per supported asset.
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
   "asset": "BTC",
+  "amount": "0.01000000",
   "amountUSD": "600.00",
   "label": "DEMO-BTC-LAB-001",
   "network": "Bitcoin Native",
@@ -443,7 +444,9 @@ One entry per supported asset.
       "_id": "00000000-0000-4000-8000-000000000003",
       "createdAt": "2026-01-05T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
+      "accountName": "Alex Morgan",
       "asset": "BTC",
+      "amount": "0.01000000",
       "amountUSD": "600.00",
       "label": "DEMO-BTC-LAB-001",
       "network": "Bitcoin Native",
@@ -467,6 +470,7 @@ One entry per supported asset.
 ```
 
 Deposit statuses are `draft`, `pending`, `approved`, and `rejected`. Older records can omit `amountUSD`. Older deposits may contain `demoReference`. Review fields appear after review, and `updatedAt` can be absent.
+`accountName` is the owner's current `fullName`, or `null` if the account was deleted. It is included on GET responses, not on create, submit, or review mutation responses.
 
 ### `GET /api/v1/deposits/{id}`
 
@@ -477,6 +481,7 @@ Deposit statuses are `draft`, `pending`, `approved`, and `rejected`. Older recor
   "_id": "00000000-0000-4000-8000-000000000003",
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
+  "accountName": "Alex Morgan",
   "asset": "BTC",
   "amount": "0.01000000",
   "amountUSD": "600.00",
@@ -981,12 +986,16 @@ After closing, a detail read returns `status: closed` and `closedAt`.
       "_id": "00000000-0000-4000-8000-000000000009",
       "createdAt": "2026-01-07T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
-      "asset": "BTC",
-      "amountUSD": "300.00",
-      "balanceDeltaUSD": "-300.00",
+      "accountName": "Alex Morgan",
+      "asset": "USDT",
+      "amount": "100.000000",
+      "amountUSD": "100.00",
       "kind": "demo_allocation",
       "reference": "00000000-0000-4000-8000-000000000007",
       "operation": "investments:00000000-0000-4000-8000-000000000007:open",
+      "delta": {
+        "available": "-100000000"
+      },
       "status": "completed",
       "mode": "simulation"
     }
@@ -1002,7 +1011,7 @@ After closing, a detail read returns `status: closed` and `closedAt`.
 }
 ```
 
-New ledger entries use `balanceDeltaUSD` for the shared USD balance change. Older records may retain a legacy `delta` object.
+`accountName` is the owner's current `fullName`, or `null` if the account was deleted. It is returned on GET list/detail responses. Transaction `amount` is in the native asset; `amountUSD` is the USD value used for display, and `delta` contains the balance changes.
 
 ### `GET /api/v1/transactions/{id}`
 
@@ -1013,18 +1022,22 @@ New ledger entries use `balanceDeltaUSD` for the shared USD balance change. Olde
   "_id": "00000000-0000-4000-8000-000000000009",
   "createdAt": "2026-01-07T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
-  "asset": "BTC",
-  "amountUSD": "300.00",
-  "balanceDeltaUSD": "-300.00",
+  "accountName": "Alex Morgan",
+  "asset": "USDT",
+  "amount": "100.000000",
+  "amountUSD": "100.00",
   "kind": "demo_allocation",
   "reference": "00000000-0000-4000-8000-000000000007",
   "operation": "investments:00000000-0000-4000-8000-000000000007:open",
+  "delta": {
+    "available": "-100000000"
+  },
   "status": "completed",
   "mode": "simulation"
 }
 ```
 
-`amountUSD` is the USD amount used for display. Older records may include only a native-asset `amount` and cannot be displayed as USD.
+`accountName` is the owner's current `fullName`, or `null` if the account was deleted. Transaction `amount` is in the native asset; `amountUSD` is the USD value used for display, and `delta` contains the balance changes.
 
 ## Admin endpoints
 
@@ -1128,6 +1141,7 @@ Send `{ "balance": "250.00", "reason": "Balance correction" }` to set the user's
       "_id": "00000000-0000-4000-8000-000000000003",
       "createdAt": "2026-01-05T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
+      "accountName": "Alex Morgan",
       "asset": "BTC",
       "amount": "0.01000000",
       "amountUSD": "600.00",
@@ -1163,6 +1177,7 @@ Older records can omit `amountUSD`. Older deposits may contain `demoReference`. 
   "_id": "00000000-0000-4000-8000-000000000003",
   "createdAt": "2026-01-05T12:00:00.000Z",
   "userId": "00000000-0000-4000-8000-000000000001",
+  "accountName": "Alex Morgan",
   "asset": "BTC",
   "amount": "0.01000000",
   "amountUSD": "600.00",
@@ -1578,12 +1593,16 @@ Closed records include `closedAt`.
       "_id": "00000000-0000-4000-8000-000000000009",
       "createdAt": "2026-01-07T12:00:00.000Z",
       "userId": "00000000-0000-4000-8000-000000000001",
-      "asset": "BTC",
-      "amountUSD": "300.00",
-      "balanceDeltaUSD": "-300.00",
+      "accountName": "Alex Morgan",
+      "asset": "USDT",
+      "amount": "100.000000",
+      "amountUSD": "100.00",
       "kind": "demo_allocation",
       "reference": "00000000-0000-4000-8000-000000000007",
       "operation": "investments:00000000-0000-4000-8000-000000000007:open",
+      "delta": {
+        "available": "-100000000"
+      },
       "status": "completed",
       "mode": "simulation"
     }

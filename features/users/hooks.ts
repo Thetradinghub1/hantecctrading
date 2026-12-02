@@ -1,5 +1,10 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import api from "@/shared/api/axios";
 import { authKeys, useMe } from "@/features/auth/hooks";
 import type {
@@ -39,6 +44,35 @@ export function useAdminUsers(
       ).data,
   });
 }
+
+export function useAdminUserNames(userIds: string[]) {
+  const uniqueUserIds = [...new Set(userIds.filter(Boolean))];
+  const queries = useQueries({
+    queries: uniqueUserIds.map((userId) => ({
+      queryKey: ["admin", "users", { page: 1, search: userId }],
+      queryFn: async () =>
+        (
+          await api.get<ApiListResponse<AdminUser>>("/api/v1/admin/users", {
+            params: { page: 1, search: userId },
+          })
+        ).data,
+    })),
+  });
+
+  const names: Record<string, string> = {};
+  queries.forEach((query, index) => {
+    const userId = uniqueUserIds[index];
+    const user = query.data?.data.find((item) => item._id === userId);
+    if (user?.fullName) names[userId] = user.fullName;
+  });
+
+  return {
+    names,
+    isPending: queries.some((query) => query.isPending),
+    error: queries.find((query) => query.error)?.error,
+  };
+}
+
 export function useChangeUserStatus() {
   const qc = useQueryClient();
   return useMutation({

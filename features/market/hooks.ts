@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { MarketTicker } from "./types";
 
 async function fetchMarketTickers(): Promise<MarketTicker[]> {
-  const res = await fetch("/api/v1/market-tickers");
+  const res = await fetch("/api/v1/market-rates");
   if (!res.ok) throw new Error("Market rates are temporarily unavailable.");
   return res.json();
 }

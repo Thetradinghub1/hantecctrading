@@ -15,6 +15,7 @@ export default function CopyTradingScreen() {
   const close = useCloseAdminCopyTrade();
   const rows: AdminRow[] = (copies.data?.data ?? []).map((copy) => ({
     id: copy._id,
+    accountName: copy.accountName ?? "Deleted account",
     name: cleanDisplayName(copy.targetName),
     amount: Number(copy.amountUSD),
     asset: copy.asset,
@@ -29,6 +30,7 @@ export default function CopyTradingScreen() {
       resource="copy trades"
       rows={rows}
       columns={[
+        { key: "accountName", label: "Account name" },
         { key: "id", label: "Copy ID" },
         { key: "detail", label: "User ID" },
         { key: "name", label: "Trader" },

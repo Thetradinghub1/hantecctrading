@@ -8,9 +8,9 @@ import type {
   DepositAsset,
   DepositInput,
   DepositListParams,
+  DepositResponse,
   UpdateDepositAddressInput,
 } from "./types";
-import { ExpertTrader } from "../expert-traders/types";
 export function useDepositAssets() {
   return useQuery({
     queryKey: ["deposits", "assets"],
@@ -34,8 +34,12 @@ export function useDeposits(params: DepositListParams = {}) {
   return useQuery({
     queryKey: ["deposits", params],
     queryFn: async () =>
-      (await api.get<ApiListResponse<Deposit>>("/api/v1/deposits", { params }))
-        .data,
+      (
+        await api.get<ApiListResponse<DepositResponse>>(
+          "/api/v1/deposits",
+          { params },
+        )
+      ).data,
   });
 }
 export function useDeposit(id: string) {
@@ -43,7 +47,7 @@ export function useDeposit(id: string) {
     queryKey: ["deposits", id],
     enabled: !!id,
     queryFn: async () =>
-      (await api.get<Deposit>(`/api/v1/deposits/${id}`)).data,
+      (await api.get<DepositResponse>(`/api/v1/deposits/${id}`)).data,
   });
 }
 export function useCreateDeposit() {
@@ -74,9 +78,10 @@ export function useAdminDeposits(params: DepositListParams = {}) {
     queryKey: ["admin", "deposits", params],
     queryFn: async () =>
       (
-        await api.get<ApiListResponse<Deposit>>("/api/v1/admin/deposits", {
-          params,
-        })
+        await api.get<ApiListResponse<DepositResponse>>(
+          "/api/v1/admin/deposits",
+          { params },
+        )
       ).data,
   });
 }
@@ -86,7 +91,7 @@ export function useAdminDeposit(id: string) {
     queryKey: ["admin", "deposits", id],
     enabled: !!id,
     queryFn: async () =>
-      (await api.get<Deposit>(`/api/v1/admin/deposits/${id}`)).data,
+      (await api.get<DepositResponse>(`/api/v1/admin/deposits/${id}`)).data,
   });
 }
 
@@ -112,6 +117,24 @@ export function useReviewDeposit() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "deposits"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "admin"] });
+    },
+  });
+}
+
+export function useDeleteAdminDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (
+        await api.delete<{ ok: true }>(
+          `/api/v1/admin/users/${encodeURIComponent(id)}/users`,
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "deposits"] });
+      qc.invalidateQueries({ queryKey: ["deposits"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["admin", "audit-logs"] });
     },
   });
 }

@@ -3,9 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   ArrowDownLeft,
-  ArrowUpRight,
   ArrowLeftRight,
-  BriefcaseBusiness,
   CalendarDays,
   ChevronDown,
   Clock3,
@@ -28,6 +26,8 @@ const typeOptions = [
   "All types",
   "Deposit",
   "Withdrawal",
+  "AdminCredit",
+  "AdminDebit",
   "Investment",
   "Copy Trade",
 ] as const;
@@ -49,6 +49,11 @@ const amountUsd = (value: string | undefined) => {
   if (!value?.trim()) return null;
   const amount = Number(value);
   return Number.isFinite(amount) ? amount : null;
+};
+
+const formatUsdAmount = (value: string | undefined) => {
+  const amount = amountUsd(value);
+  return amount === null ? undefined : `$${money(amount)} USD`;
 };
 
 function matchesDate(dateValue: string, filter: DateFilter) {
@@ -77,16 +82,23 @@ export default function TransactionsScreen() {
   const transactions: Transaction[] = [
     ...(transactionsQuery.data?.data ?? []).map((item) => {
       const normalizedKind = item.kind.toLowerCase();
-      const type: TransactionType = normalizedKind.includes("deposit")
-        ? "Deposit"
-        : normalizedKind.includes("withdraw")
-          ? "Withdrawal"
-          : normalizedKind.includes("copy")
-            ? "Copy Trade"
-            : "Investment";
+      const type: TransactionType =
+        normalizedKind === "admincredit"
+          ? "AdminCredit"
+          : normalizedKind === "admindebit"
+            ? "AdminDebit"
+            : normalizedKind.includes("deposit")
+              ? "Deposit"
+              : normalizedKind.includes("withdraw")
+                ? "Withdrawal"
+                : normalizedKind.includes("copy")
+                  ? "Copy Trade"
+                  : "Investment";
       return {
         id: item._id,
         type,
+        amountLabel:
+          formatUsdAmount(item.amountUSD) ?? "USD amount unavailable",
         amountUsd: amountUsd(item.amountUSD),
         asset: item.asset,
         status:
@@ -110,6 +122,8 @@ export default function TransactionsScreen() {
       .map((deposit) => ({
         id: deposit._id,
         type: "Deposit" as const,
+        amountLabel:
+          formatUsdAmount(deposit.amountUSD) ?? "USD amount unavailable",
         amountUsd: amountUsd(deposit.amountUSD),
         asset: deposit.asset,
         status: "Pending" as const,
@@ -125,6 +139,8 @@ export default function TransactionsScreen() {
       .map((withdrawal) => ({
         id: withdrawal._id,
         type: "Withdrawal" as const,
+        amountLabel:
+          formatUsdAmount(withdrawal.amountUSD) ?? "USD amount unavailable",
         amountUsd: amountUsd(withdrawal.amountUSD),
         asset: withdrawal.asset,
         status: "Pending" as const,
@@ -163,6 +179,9 @@ export default function TransactionsScreen() {
   const totalVolume = filteredTransactions.reduce(
     (sum, transaction) => sum + (transaction.amountUsd ?? 0),
     0,
+  );
+  const hasCompleteUsdVolume = filteredTransactions.every(
+    (transaction) => transaction.amountUsd !== null,
   );
   const pendingCount = filteredTransactions.filter(
     (transaction) => transaction.status === "Pending",
@@ -396,7 +415,9 @@ export default function TransactionsScreen() {
           <span className="text-[10px] text-slate-500">
             Volume:{" "}
             <span className="font-semibold text-slate-700">
-              ${money(totalVolume)} USD
+              {hasCompleteUsdVolume
+                ? `$${money(totalVolume)} USD`
+                : "USD total unavailable"}
             </span>
           </span>
         </div>

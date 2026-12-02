@@ -1,4 +1,4 @@
-  "use client";
+"use client";
 
   import { useState } from "react";
   import {
@@ -11,8 +11,6 @@
     const addresses = useAdminDepositAddresses();
     const update = useUpdateDepositAddress();
     const [labels, setLabels] = useState<Record<string, string>>({});
-    console.log(addresses.data, "wdnkwndwjdjwn")
-    
     async function save(
       asset: string,
       active: boolean,
@@ -91,13 +89,10 @@
                   Active
                 </label>
                 <button
-                  onClick={() =>
-                    void save(
-                      entry.asset,
-                      !!entry.label,
-                      labels[entry.asset] ?? entry.label,
-                    )
-                  }
+                  onClick={() => {
+                    const label = labels[entry.asset] ?? entry.label ?? "";
+                    void save(entry.asset, label.trim().length > 0, label);
+                  }}
                   disabled={update.isPending}
                   className="h-9 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
                 >

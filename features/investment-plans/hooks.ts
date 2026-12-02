@@ -26,16 +26,15 @@ export function useInvestmentPlan(id: string) {
 
 export interface AdminInvestmentPlanInput {
   name: string;
-  description: string;
+  roiPercent: number;
   durationDays: number;
-  minUsdCents: number;
-  maxUsdCents: number;
-  market: string;
+  minAmountUSD: number;
+  maxAmountUSD: number;
+  market: "FOREX" | "XAU" | "MIXED";
   assets: string[];
   ticker: string;
-  tradeType: "BUY" | "SELL";
-  expectedYield: number;
-  active: boolean;
+  side: "BUY" | "SELL";
+  isActive: boolean;
 }
 
 export function useAdminInvestmentPlans(page = 1) {

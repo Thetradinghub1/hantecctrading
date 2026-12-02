@@ -15,6 +15,7 @@ export interface Withdrawal {
   _id: string;
   createdAt: string;
   userId: string;
+  accountName: string | null;
   asset: Asset;
   amount: string;
   amountUSD?: string;

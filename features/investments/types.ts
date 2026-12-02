@@ -9,6 +9,7 @@ export interface InvestmentInput {
 export interface Investment {
   id: string;
   userId: string;
+  accountName?: string | null;
   planId: string;
   planName: string;
   amount: number;

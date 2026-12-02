@@ -34,6 +34,7 @@ export default function UsersScreen() {
   const deleteUser = useDeleteAdminUser();
   const setUserBalance = useSetAdminUserBalance();
   const updateAdminUserName = useUpdateAdminUserName();
+
   const updateUser = useUpdateProfile();
   const currentUser = useAuthStore((state) => state.user);
   const currentUserId = currentUser?._id ?? currentUser?.id;
@@ -62,7 +63,6 @@ export default function UsersScreen() {
         resource="users"
         rows={rows}
         columns={[
-          { key: "id", label: "User ID" },
           { key: "name", label: "Name" },
           { key: "email", label: "Email" },
           { key: "amount", label: "Balance (USD)" },
@@ -219,123 +219,123 @@ export default function UsersScreen() {
           document.body,
         )}
       {editOpen &&
-          typeof document !== "undefined" &&
-          createPortal(
-            <div
-              className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget && !updateUser.isPending) {
-                  setEditOpen(false);
-                  updateUser.reset();
-                }
-              }}
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !updateUser.isPending) {
+                setEditOpen(false);
+                updateUser.reset();
+              }
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-user-title"
+              className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl"
             >
-              <section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="edit-user-title"
-                className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
+                <div>
+                  <h2
+                    id="edit-user-title"
+                    className="text-base font-semibold text-slate-900"
+                  >
+                    Edit your profile
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close edit user dialog"
+                  disabled={updateUser.isPending}
+                  onClick={() => {
+                    setEditOpen(false);
+                    updateUser.reset();
+                  }}
+                  className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <form
+                className="grid gap-3 p-4"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  try {
+                    await updateUser.mutateAsync({
+                      fullName: editForm.fullName.trim(),
+                      phoneNumber: editForm.phoneNumber.trim(),
+                    });
+                    setEditOpen(false);
+                  } catch {
+                    // Keep the dialog open and show the API error.
+                  }
+                }}
               >
-                <div className="flex items-start justify-between border-b border-slate-100 px-4 py-3">
-                  <div>
-                    <h2
-                      id="edit-user-title"
-                      className="text-base font-semibold text-slate-900"
-                    >
-                      Edit your profile
-                    </h2>
-                  </div>
+                <label className="text-xs font-semibold text-slate-700">
+                  Full name
+                  <input
+                    required
+                    maxLength={120}
+                    value={editForm.fullName}
+                    onChange={(event) =>
+                      setEditForm({ ...editForm, fullName: event.target.value })
+                    }
+                    className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Phone number
+                  <input
+                    type="tel"
+                    maxLength={30}
+                    value={editForm.phoneNumber}
+                    onChange={(event) =>
+                      setEditForm({
+                        ...editForm,
+                        phoneNumber: event.target.value,
+                      })
+                    }
+                    className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </label>
+                {updateUser.error && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
+                  >
+                    {updateUser.error.message}
+                  </p>
+                )}
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    aria-label="Close edit user dialog"
                     disabled={updateUser.isPending}
                     onClick={() => {
                       setEditOpen(false);
                       updateUser.reset();
                     }}
-                    className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                    className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
                   >
-                    <X size={16} />
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updateUser.isPending}
+                    className="inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {updateUser.isPending && (
+                      <LoaderCircle size={13} className="animate-spin" />
+                    )}
+                    {updateUser.isPending ? "Saving…" : "Save changes"}
                   </button>
                 </div>
-                <form
-                  className="grid gap-3 p-4"
-                  onSubmit={async (event) => {
-                    event.preventDefault();
-                    try {
-                      await updateUser.mutateAsync({
-                        fullName: editForm.fullName.trim(),
-                        phoneNumber: editForm.phoneNumber.trim(),
-                      });
-                      setEditOpen(false);
-                    } catch {
-                      // Keep the dialog open and show the API error.
-                    }
-                  }}
-                >
-                  <label className="text-xs font-semibold text-slate-700">
-                    Full name
-                    <input
-                      required
-                      maxLength={120}
-                      value={editForm.fullName}
-                      onChange={(event) =>
-                        setEditForm({ ...editForm, fullName: event.target.value })
-                      }
-                      className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                    />
-                  </label>
-                  <label className="text-xs font-semibold text-slate-700">
-                    Phone number
-                    <input
-                      type="tel"
-                      maxLength={30}
-                      value={editForm.phoneNumber}
-                      onChange={(event) =>
-                        setEditForm({
-                          ...editForm,
-                          phoneNumber: event.target.value,
-                        })
-                      }
-                      className="mt-1 h-8 w-full rounded-lg border border-slate-200 px-2.5 text-xs font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                    />
-                  </label>
-                  {updateUser.error && (
-                    <p
-                      role="alert"
-                      className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700"
-                    >
-                      {updateUser.error.message}
-                    </p>
-                  )}
-                  <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                    <button
-                      type="button"
-                      disabled={updateUser.isPending}
-                      onClick={() => {
-                        setEditOpen(false);
-                        updateUser.reset();
-                      }}
-                      className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={updateUser.isPending}
-                      className="inline-flex h-8 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      {updateUser.isPending && (
-                        <LoaderCircle size={13} className="animate-spin" />
-                      )}
-                      {updateUser.isPending ? "Saving…" : "Save changes"}
-                    </button>
-                  </div>
-                </form>
-              </section>
-            </div>,
-            document.body,
-          )}
+              </form>
+            </section>
+          </div>,
+          document.body,
+        )}
       {adminUserEdit &&
         typeof document !== "undefined" &&
         createPortal(

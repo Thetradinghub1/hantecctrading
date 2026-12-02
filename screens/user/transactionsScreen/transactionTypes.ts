@@ -1,11 +1,12 @@
 export type TransactionType =
-  "Deposit" | "Withdrawal" | "Investment" | "Copy Trade";
+  "Deposit" | "Withdrawal" | "AdminCredit" | "AdminDebit" | "Investment" | "Copy Trade";
 
 export type TransactionStatus = "Pending" | "Successful" | "Failed";
 
 export type Transaction = {
   id: string;
   type: TransactionType;
+  amountLabel: string;
   amountUsd: number | null;
   asset: string;
   status: TransactionStatus;

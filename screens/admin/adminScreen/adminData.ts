@@ -1,6 +1,7 @@
 export type AdminRow = {
   id: string;
   name: string;
+  accountName?: string | null;
   email?: string;
   amount?: number | null;
   amountDisplay?: string;

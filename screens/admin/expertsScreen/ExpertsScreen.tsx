@@ -254,7 +254,6 @@ export default function ExpertsScreen() {
       resource="expert traders"
       rows={rows}
       columns={[
-        { key: "id", label: "Profile ID" },
         { key: "name", label: "Name" },
         { key: "type", label: "Specialization" },
         { key: "detail", label: "Description" },

@@ -16,7 +16,7 @@ export default function WithdrawalsScreen() {
   const review = useReviewWithdrawal();
   const rows: AdminRow[] = (withdrawals.data?.data ?? []).map((request) => ({
     id: request._id,
-    name: request.fullName,
+    name: request.accountName ?? "Deleted account",
     amount:
       request.amountUSD === undefined ? undefined : Number(request.amountUSD),
     asset: request.asset,
@@ -33,7 +33,6 @@ export default function WithdrawalsScreen() {
       resource="withdrawals"
       rows={rows}
       columns={[
-        { key: "id", label: "Request ID" },
         { key: "name", label: "Account name" },
         { key: "asset", label: "Asset" },
         { key: "network", label: "Network" },

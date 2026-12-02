@@ -23,6 +23,7 @@ export default function TopNav({ onMenuClick }: TopNavProps) {
   const walletBalance = Number(wallets.data?.balance);
   const logout = useLogout();
 
+
   async function signOut() {
     try {
       await logout.mutateAsync();

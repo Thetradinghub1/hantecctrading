@@ -18,6 +18,8 @@ type Props = {
 const typeIcon = {
   Deposit: ArrowDownLeft,
   Withdrawal: ArrowUpRight,
+  AdminCredit: ArrowDownLeft,
+  AdminDebit: ArrowUpRight,
   Investment: BriefcaseBusiness,
   "Copy Trade": ArrowLeftRight,
 };
@@ -27,12 +29,6 @@ const statusStyle = {
   Successful: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   Failed: "border-rose-400/20 bg-rose-400/10 text-rose-300",
 };
-
-const money = (value: number) =>
-  value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 export default function TransactionRow({ transaction }: Props) {
   const [copied, setCopied] = useState(false);
@@ -85,9 +81,7 @@ export default function TransactionRow({ transaction }: Props) {
 
       <td className="px-5 py-4">
         <p className="text-sm font-bold tabular-nums text-slate-900">
-          {transaction.amountUsd === null
-            ? "USD amount unavailable"
-            : `$${money(transaction.amountUsd)} USD`}
+          {transaction.amountLabel}
         </p>
       </td>
 

@@ -59,6 +59,7 @@ export default function InvestmentsScreen() {
   const deleteInvestment = useDeleteAdminInvestment();
   const rows: AdminRow[] = (investments.data?.data ?? []).map((investment) => ({
     id: investment.id,
+    accountName: investment.accountName ?? "Deleted account",
     name: cleanDisplayName(investment.planName),
     amount: investment.amount,
     amountDisplay: formatUsdTarget(investment.amount),
@@ -84,20 +85,28 @@ export default function InvestmentsScreen() {
         resource="investments"
         rows={rows}
         columns={[
-          { key: "id", label: "Investment ID" },
+          { key: "accountName", label: "Account name" },
+          { key: "name", label: "Plan" },
+          { key: "ticker", label: "Ticker" },
+          { key: "amount", label: "Amount" },
+          { key: "netProfit", label: "Net profit" },
+          { key: "date", label: "Opened" },
+        ]}
+        detailColumns={[
+          { key: "accountName", label: "Account name" },
           { key: "detail", label: "User ID" },
           { key: "name", label: "Plan" },
-          { key: "asset", label: "Wallet" },
           { key: "ticker", label: "Ticker" },
+          { key: "amount", label: "Amount" },
           { key: "entryPrice", label: "Entry price" },
           { key: "currentMarketPrice", label: "Current price" },
           { key: "netProfit", label: "Net profit" },
           { key: "roi", label: "ROI" },
-          { key: "priceUpdatedAt", label: "Price updated" },
           { key: "maturityTarget", label: "Maturity target (USD)" },
-          { key: "amount", label: "Amount" },
+          { key: "priceUpdatedAt", label: "Price updated" },
           { key: "date", label: "Opened" },
         ]}
+        detailTitle={(row) => `${row.name} · ${row.accountName ?? "Account"}`}
         statuses={["Active", "Closed"]}
         loading={investments.isPending}
         error={investments.error?.message ?? close.error?.message}

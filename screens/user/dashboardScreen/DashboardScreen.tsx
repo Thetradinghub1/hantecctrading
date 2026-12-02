@@ -20,14 +20,12 @@ import {
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useUserDashboard } from "@/features/dashboard/hooks";
-import { useWallets } from "@/features/wallets/hooks";
-import { useAuthStore } from "@/features/auth/store";
 import { useMarketTickers } from "@/features/market/hooks";
 import type { MarketTicker } from "@/features/market/types";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import { cleanDisplayName } from "@/shared/utils/display";
 import TradingDeskSection from "./TradingDeskSection";
+import { useAllDashboardData } from "@/features/dashboard/hooks";
 
 /* -------------------------------------------------------------------------- */
 /*  Helpers                                                                   */
@@ -132,16 +130,18 @@ function PortfolioPanels({
   invested,
   pnl,
   openPositions,
+  accountEquity,
 }: {
   freeMargin: number | null;
   invested: number | null;
   pnl: number | null;
   openPositions: number | null;
+  accountEquity: number | null;
 }) {
   const free = freeMargin ?? 0;
   const inv = invested ?? 0;
   const pl = pnl ?? 0;
-  const equity = free + inv + pl;
+  const equity = accountEquity ?? (free + inv + pl);
   const pct = inv > 0 ? (pl / inv) * 100 : 0;
   const investedShare =
     equity > 0 ? Math.min(100, Math.max(0, (inv / equity) * 100)) : 0;
@@ -296,7 +296,7 @@ function MarketStrip() {
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {(data as MarketTicker[]).map((ticker) => (
+          {(data as MarketTicker[]).slice(0, 4).map((ticker) => (
             <TickerCard key={ticker.id} ticker={ticker} />
           ))}
         </div>
@@ -352,19 +352,14 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
 
 export default function DashboardScreen() {
   const shouldReduceMotion = useReducedMotion();
-  const dashboard = useUserDashboard();
-  const wallets = useWallets();
-  const user = useAuthStore((state) => state.user);
+  const dashboard = useAllDashboardData();
 
   if (dashboard.isPending)
     return <LoadingIndicator label="Loading your dashboard…" className="p-4" />;
 
   if (dashboard.error)
     return (
-      <p
-        role="alert"
-        className="rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700"
-      >
+      <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700">
         {dashboard.error.message}
       </p>
     );
@@ -372,41 +367,46 @@ export default function DashboardScreen() {
   const data = dashboard.data;
   if (!data) return null;
 
-  // NOTE: `floatingPnl` and `openPositions` are assumed field names on the
-  // dashboard payload. Rename them to match your API / update the type.
-  const { floatingPnl, openPositions } = data as typeof data & {
-    floatingPnl?: string | number | null;
-    openPositions?: string | number | null;
-  };
+  const account = data.account ?? {};
+  const userData = data.user ?? {};
+  const pending = data.pending ?? {};
+  const investments = Array.isArray(data.activeInvestments) ? data.activeInvestments : [];
+  const closedInvestments = Array.isArray(data.closedInvestments) ? data.closedInvestments : [];
+  const recentRows = Array.isArray(data.recentActivity) ? data.recentActivity : [];
 
-  const balance = toNumber(wallets.data?.balance);
-  const balanceLabel = wallets.isPending
-    ? "Loading…"
-    : balance === null
-      ? "Balance unavailable"
-      : currency.format(balance);
+  // "Available balance" must match the header balance: funds that are free to spend, excluding
+  // money that is invested or reserved for pending withdrawals.
+  const availableBalance = toNumber(account.availableBalance ?? account.freeMargin ?? userData.walletBalance);
+  const investedAmount = toNumber(account.totalInvested ?? data.investmentSummary?.totalInvested);
+  const floatingProfit = toNumber(account.totalFloatingProfit ?? data.investmentSummary?.totalFloatingProfit);
+  const freeMargin = toNumber(account.freeMargin ?? account.availableBalance ?? userData.walletBalance);
+  const openPositions = toNumber(account.activePositionCount ?? investments.length);
+  const pendingDepositAmount = toNumber(pending.depositsAmount ?? pending.depositAmount);
+  const pendingWithdrawalAmount = toNumber(pending.withdrawalsAmount ?? pending.withdrawalAmount);
+  const pendingDepositCount = toNumber(pending.depositsCount ?? pending.depositCount);
+  const pendingWithdrawalCount = toNumber(pending.withdrawalsCount ?? pending.withdrawalCount);
 
-  const firstName = user?.fullName?.trim().split(" ")[0];
+  const firstName = String(userData.name ?? userData.fullName ?? "").trim().split(" ")[0] || undefined;
 
   const stats = [
     {
       label: "Active investments",
-      value: formatUsd(data.activeInvestments),
-      note: `${data.closedInvestments} closed`,
+      value: String(openPositions ?? investments.length),
+      note: `${closedInvestments.length} closed`,
       icon: BriefcaseBusiness,
       color: "bg-violet-100 text-violet-700",
     },
     {
       label: "Pending deposits",
-      value: formatUsd(data.pendingDeposits),
-      note: "Awaiting review",
+      value: pendingDepositAmount === null ? String(pendingDepositCount ?? 0) : formatUsd(pendingDepositAmount),
+      note: `${pendingDepositCount ?? 0} awaiting review`,
       icon: ArrowDownLeft,
       color: "bg-emerald-100 text-emerald-700",
     },
     {
       label: "Pending withdrawals",
-      value: formatUsd(data.pendingWithdrawals),
-      note: "In progress",
+      value: pendingWithdrawalAmount === null ? String(pendingWithdrawalCount ?? 0) : formatUsd(pendingWithdrawalAmount),
+      note: `${pendingWithdrawalCount ?? 0} in progress`,
       icon: Clock3,
       color: "bg-amber-100 text-amber-700",
     },
@@ -434,7 +434,7 @@ export default function DashboardScreen() {
             </h1>
             <p className="mt-3 text-xs text-blue-100/80">Available balance</p>
             <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-              {balanceLabel}
+              {formatUsd(availableBalance, "Balance unavailable")}
             </p>
             <p className="mt-2 text-xs text-blue-100/70">
               One USD balance shared across all assets.
@@ -461,10 +461,11 @@ export default function DashboardScreen() {
 
       {/* Equity = free margin + total invested + floating P&L */}
       <PortfolioPanels
-        freeMargin={balance}
-        invested={toNumber(data.activeInvestments)}
-        pnl={toNumber(floatingPnl)}
-        openPositions={toNumber(openPositions)}
+        freeMargin={freeMargin}
+        invested={investedAmount}
+        pnl={floatingProfit}
+        openPositions={openPositions}
+        accountEquity={toNumber(account.equity ?? data.investmentSummary?.equity)}
       />
 
       <MarketStrip />
@@ -516,7 +517,7 @@ export default function DashboardScreen() {
           </Link>
         </div>
 
-        {data.recentTransactions.length ? (
+        {recentRows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-slate-50 text-slate-500">
@@ -531,12 +532,16 @@ export default function DashboardScreen() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.recentTransactions.map((tx) => {
+                {recentRows.map((tx: any, index: number) => {
                   const status = String(tx.status ?? "").toLowerCase();
                   const date = new Date(tx.createdAt);
+                  const txId = String(tx.id ?? tx._id ?? index);
+                  const txType = tx.type ?? tx.kind ?? tx.activity ?? "transaction";
+                  const txAsset = tx.asset ?? tx.cryptoType ?? tx.symbol ?? "—";
+                  const txAmount = tx.amountUSD ?? tx.amount ?? tx.amountUsd;
                   return (
                     <tr
-                      key={tx._id}
+                      key={txId}
                       className="transition-colors hover:bg-slate-50/80"
                     >
                       <td className="whitespace-nowrap px-5 py-3.5 text-slate-500">
@@ -549,11 +554,11 @@ export default function DashboardScreen() {
                             })}
                       </td>
                       <td className="px-5 py-3.5 font-medium capitalize text-slate-800">
-                        {cleanDisplayName(tx.kind)}
+                        {cleanDisplayName(String(txType))}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600">{tx.asset}</td>
+                      <td className="px-5 py-3.5 text-slate-600">{txAsset}</td>
                       <td className="whitespace-nowrap px-5 py-3.5 font-bold tabular-nums text-slate-900">
-                        {formatUsd(tx.amountUSD)}
+                        {formatUsd(txAmount)}
                       </td>
                       <td className="px-5 py-3.5">
                         <span

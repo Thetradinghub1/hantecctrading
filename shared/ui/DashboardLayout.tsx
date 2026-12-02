@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import TopNav from "./TopNav";
 import Sidebar from "./SideBar";
 import DepositEventsListener from "./DepositEventsListener";
+import WithdrawalEventsListener from "./WithdrawalEventsListener";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -16,6 +17,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh min-w-0 overflow-hidden bg-[#F8FAFC] text-slate-700 antialiased">
       <DepositEventsListener audience="user" />
+      <WithdrawalEventsListener />
       {sidebarOpen && (
         <button
           type="button"

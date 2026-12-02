@@ -9,6 +9,7 @@ export interface CopyTrade {
   _id: string;
   createdAt: string;
   userId: string;
+  accountName: string | null;
   targetId: string;
   targetName: string;
   targetSnapshot: ExpertTrader;

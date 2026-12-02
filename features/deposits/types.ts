@@ -21,6 +21,10 @@ export interface Deposit {
   reason?: string;
   demoReference?: string;
 }
+export interface DepositResponse extends Deposit {
+  accountName: string | null;
+  label: string;
+}
 export interface DepositAsset {
   asset: Asset;
   network: string;

@@ -43,6 +43,8 @@ export function useStopCopyTrade() {
       (await api.patch<CopyTrade>(`/api/v1/copy-trading/${id}/stop`)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["copy-trading"] });
+      qc.invalidateQueries({ queryKey: ["wallets"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["expert-traders"] });
     },
   });

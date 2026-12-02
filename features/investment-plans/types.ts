@@ -1,18 +1,18 @@
+export type PlanMarket = "FOREX" | "XAU" | "MIXED";
+
 export interface InvestmentPlan {
   _id: string;
   createdAt: string;
   name: string;
-  description: string;
+  roiPercent: number;
   durationDays: number;
-  minUsdCents: number;
-  maxUsdCents: number;
-  market: string;
+  minAmountUSD: number;
+  maxAmountUSD: number;
+  market: PlanMarket;
   assets: string[];
   ticker: string;
-  tradeType: "BUY" | "SELL";
-  expectedYield: number;
-  active: boolean;
-  updatedBy?: string;
+  side: "BUY" | "SELL";
+  isActive: boolean;
+  updatedBy: string;
   updatedAt?: string;
-  mode: "simulation";
-}
+};

@@ -76,6 +76,7 @@ export default function InvestScreen() {
   const [page, setPage] = useState(1);
   const [investmentPage, setInvestmentPage] = useState(1);
   const plans = useInvestmentPlans(page);
+  const activePlans = (plans.data?.data ?? []).filter((plan) => plan.isActive);
   const investments = useInvestments({ page: investmentPage });
   const createInvestment = useCreateInvestment();
   const wallets = useWallets();
@@ -163,11 +164,11 @@ export default function InvestScreen() {
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
         aria-label="Available investment plans"
       >
-        {(plans.data?.data ?? []).map((plan) => {
+        {activePlans.map((plan) => {
           const input = planInputs[plan._id] ?? "";
           const amountIsValid = isValidUsdAmount(input);
-          const minimumUsd = plan.minUsdCents / 100;
-          const maximumUsd = plan.maxUsdCents / 100;
+          const minimumUsd = plan.minAmountUSD;
+          const maximumUsd = plan.maxAmountUSD;
           const amountWithinPlanLimits =
             amountIsValid &&
             Number(input) >= minimumUsd &&
@@ -196,12 +197,12 @@ export default function InvestScreen() {
                   </h2>
                   <span
                     className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
-                      plan.active
+                      plan.isActive
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-slate-100 text-slate-500"
                     }`}
                   >
-                    {plan.active ? "Active" : "Inactive"}
+                    {plan.isActive ? "Active" : "Inactive"}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] font-medium text-slate-500">
@@ -210,14 +211,7 @@ export default function InvestScreen() {
               </div>
             </div>
 
-            <div className="relative mt-3 flex-1 rounded-lg border border-slate-100 bg-white/75 p-3">
-              <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                About
-              </p>
-              <p className="line-clamp-3 text-xs leading-5 text-slate-600">
-                {plan.description || "No plan description provided."}
-              </p>
-            </div>
+            <div className="flex-1" />
 
             <dl className="relative mt-3 grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg border border-slate-100 bg-white/75 p-2.5">
@@ -239,8 +233,8 @@ export default function InvestScreen() {
             </dl>
 
             <p className="relative mt-2 text-[10px] text-slate-500">
-              {plan.tradeType} · {plan.ticker} · Expected yield{" "}
-              {plan.expectedYield}% (projected, not guaranteed)
+              {plan.side} · {plan.ticker} · Expected yield{" "}
+              {plan.roiPercent}% (projected, not guaranteed)
             </p>
 
             <div className="relative mt-3 flex flex-wrap gap-1.5">
@@ -328,7 +322,7 @@ export default function InvestScreen() {
           </div>
         </footer>
       )}
-      {!plans.isPending && !plans.error && !plans.data?.data.length && (
+      {!plans.isPending && !plans.error && !activePlans.length && (
         <p className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500">
           There are no active investment plans.
         </p>
@@ -369,7 +363,6 @@ export default function InvestScreen() {
                   {[
                     "Plan",
                     "Status",
-                    "Wallet",
                     "Amount (USD)",
                     "Instrument",
                     "Entry price",
@@ -405,9 +398,6 @@ export default function InvestScreen() {
                         <p className="font-semibold text-slate-900">
                           {cleanDisplayName(investment.planName)}
                         </p>
-                        <p className="mt-1 text-[10px] text-slate-500">
-                          {investment.planId}
-                        </p>
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -416,7 +406,6 @@ export default function InvestScreen() {
                           {investment.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-semibold">USDT</td>
                       <td className="whitespace-nowrap px-4 py-3 font-bold tabular-nums text-slate-900">
                         {formatUsdTarget(investment.amount)}
                       </td>

@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 
 const COINS = [
@@ -11,42 +10,88 @@ const COINS = [
   { id: "cardano", symbol: "ADAUSD", name: "Cardano" },
 ];
 
+const API_ORIGIN = (
+  process.env.TRADE_API_ORIGIN ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:3001"
+).replace(/\/$/, "");
+
+type Ticker = {
+  id: string;
+  name: string;
+  symbol: string;
+  rate: string;
+  variance24h: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+async function fromCoinGecko(): Promise<Ticker[]> {
+  const ids = COINS.map((c) => c.id).join(",");
+  const res = await fetch(
+    `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`,
+    { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000), cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`CoinGecko responded ${res.status}`);
+  const data = await res.json();
+  const rows = COINS.map((c) => {
+    const row = data[c.id];
+    const updatedAt = row?.last_updated_at
+      ? new Date(row.last_updated_at * 1000).toISOString()
+      : new Date().toISOString();
+    return {
+      id: c.id,
+      name: c.name,
+      symbol: c.symbol,
+      rate: row?.usd != null ? String(row.usd) : "",
+      variance24h: row?.usd_24h_change != null ? Number(row.usd_24h_change).toFixed(2) : "",
+      createdAt: updatedAt,
+      updatedAt,
+    };
+  }).filter((t) => t.rate !== "");
+  if (rows.length === 0) throw new Error("CoinGecko returned no prices");
+  return rows;
+}
+
+// Fallback: the Nest backend's own market snapshot (GET /api/v1/market/price).
+async function fromBackend(): Promise<Ticker[]> {
+  const res = await fetch(`${API_ORIGIN}/api/v1/market/price`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(6000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Backend market/price responded ${res.status}`);
+  const body = await res.json();
+  const list: Array<{ symbol: string; price: number; change: number }> = body?.ticker ?? [];
+  const now = new Date().toISOString();
+  const rows = list.map((t) => ({
+    id: t.symbol,
+    name: t.symbol,
+    symbol: t.symbol,
+    rate: String(t.price),
+    variance24h: Number(t.change).toFixed(2),
+    createdAt: now,
+    updatedAt: now,
+  }));
+  if (rows.length === 0) throw new Error("Backend returned no tickers");
+  return rows;
+}
+
 export async function GET() {
-  try {
-    const ids = COINS.map((c) => c.id).join(",");
-
-    const res = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`,
-      { next: { revalidate: 30 } },
-    );
-
-    if (!res.ok) throw new Error(`Upstream ${res.status}`);
-
-    const data = await res.json();
-
-    const tickers = COINS.map((c) => {
-      const row = data[c.id];
-
-      return {
-        id: c.id,
-        name: c.name,
-        symbol: c.symbol,
-        rate: row?.usd != null ? String(row.usd) : "",
-        variance24h:
-          row?.usd_24h_change != null
-            ? row.usd_24h_change.toFixed(2)
-            : "",
-        updatedAt: row?.last_updated_at
-          ? new Date(row.last_updated_at * 1000).toISOString()
-          : new Date().toISOString(),
-      };
-    });
-
-    return NextResponse.json(tickers);
-  } catch {
-    return NextResponse.json(
-      { message: "Market rates are temporarily unavailable." },
-      { status: 502 },
-    );
+  const errors: string[] = [];
+  for (const source of [fromCoinGecko, fromBackend]) {
+    try {
+      return NextResponse.json(await source(), {
+        headers: { "Cache-Control": "s-maxage=30, stale-while-revalidate=60" },
+      });
+    } catch (e) {
+      const msg = `${source.name}: ${e instanceof Error ? e.message : String(e)}`;
+      errors.push(msg);
+      console.error("[market-rates]", msg);
+    }
   }
+  return NextResponse.json(
+    { message: "Market rates are temporarily unavailable.", details: errors },
+    { status: 502 },
+  );
 }
