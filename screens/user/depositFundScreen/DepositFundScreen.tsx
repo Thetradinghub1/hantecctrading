@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -37,6 +38,7 @@ export default function DepositFundScreen() {
   const [depositId, setDepositId] = useState("");
   const [flowError, setFlowError] = useState("");
   const [copied, setCopied] = useState(false);
+  const router = useRouter();
   const queryClient = useQueryClient();
   const assets = useDepositAssets();
   const createDeposit = useCreateDeposit();
@@ -93,6 +95,7 @@ export default function DepositFundScreen() {
       // Show a toast and go straight back to a fresh form instead of a confirmation screen.
       toast.success("Deposit submitted. It is being checked and will appear in your transactions.");
       resetFlow();
+      router.push("/user/dashboard");
     } catch {
       // Keep the transfer instructions visible so submission can be retried.
     }

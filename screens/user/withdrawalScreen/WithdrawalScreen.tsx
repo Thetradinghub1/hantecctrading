@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWithdrawalEvents } from "@/lib/useWithdrawalEvents";
 import WithdrawalForm from "./WithdrawalForm";
@@ -35,6 +36,7 @@ export default function WithdrawalScreen({
   onCancel,
   onSubmit,
 }: Props) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [withdrawalId, setWithdrawalId] = useState("");
   const [formKey, setFormKey] = useState(0);
@@ -194,6 +196,7 @@ export default function WithdrawalScreen({
     toast.success("Withdrawal request submitted. It is pending review and will appear in your transactions.");
     setFormKey((key) => key + 1);
     updateWithdrawalUrl(null);
+    router.push("/user/dashboard");
   };
 
   const clearWithdrawalUrl = () => {
