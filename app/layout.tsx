@@ -9,6 +9,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://trade-lab-topaz.vercel.app"),
   title: "HanteccTrading | Structured Investment & Portfolio Platform",
   description:
     "HanteccTrading delivers clear investment plan terms, defined maturity timelines, transparent transfer records, and real-time portfolio tracking.",
