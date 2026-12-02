@@ -129,7 +129,7 @@ export function useDeleteAdminDeposit() {
     mutationFn: async (id: string) =>
       (
         await api.delete<{ ok: true }>(
-          `/api/v1/admin/users/${encodeURIComponent(id)}/users`,
+          `/api/v1/admin/deposits/${encodeURIComponent(id)}`,
         )
       ).data,
     onSuccess: () => {

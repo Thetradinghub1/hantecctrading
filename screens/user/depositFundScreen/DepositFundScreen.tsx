@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { toast } from "react-toastify";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
@@ -34,7 +35,6 @@ export default function DepositFundScreen() {
   const [asset, setAsset] = useState<Asset>("BTC");
   const [amountUSD, setAmountUSD] = useState("");
   const [depositId, setDepositId] = useState("");
-  const [urlReady, setUrlReady] = useState(false);
   const [flowError, setFlowError] = useState("");
   const [copied, setCopied] = useState(false);
   const queryClient = useQueryClient();
@@ -50,38 +50,12 @@ export default function DepositFundScreen() {
   const submitted = Boolean(deposit && deposit.status !== "draft");
   const selectedAsset = assets.data?.find((item) => item.asset === asset);
   const isRestoringDeposit =
-    !urlReady ||
-    (Boolean(depositId) && depositQuery.isPending && !depositQuery.data);
+    Boolean(depositId) && depositQuery.isPending && !depositQuery.data;
   const activeStep = submitted ? 3 : deposit || depositId ? 2 : 1;
 
-  useEffect(() => {
-    function syncDepositFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      setDepositId(params.get("depositId") ?? "");
-      setUrlReady(true);
-    }
-    syncDepositFromUrl();
-    window.addEventListener("popstate", syncDepositFromUrl);
-    return () => window.removeEventListener("popstate", syncDepositFromUrl);
-  }, []);
-
-  function updateDepositUrl(
-    id: string | null,
-    step?: "transfer" | "confirmation",
-    replace = false,
-  ) {
-    const url = new URL(window.location.href);
-    if (id) {
-      url.searchParams.set("depositId", id);
-      if (step) url.searchParams.set("step", step);
-    } else {
-      url.searchParams.delete("depositId");
-      url.searchParams.delete("step");
-    }
-    if (replace) window.history.replaceState(null, "", url);
-    else window.history.pushState(null, "", url);
+  // The flow lives in component state only: the URL stays clean and a refresh starts over.
+  function updateDepositUrl(id: string | null) {
     setDepositId(id ?? "");
-    setUrlReady(true);
   }
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
@@ -104,7 +78,7 @@ export default function DepositFundScreen() {
         return;
       }
       queryClient.setQueryData(["deposits", draft._id], draft);
-      updateDepositUrl(draft._id, "transfer");
+      updateDepositUrl(draft._id);
       setCopied(false);
     } catch {
       // The form displays the API error.
@@ -116,14 +90,16 @@ export default function DepositFundScreen() {
     try {
       const result = await submitDeposit.mutateAsync(deposit._id);
       queryClient.setQueryData(["deposits", result._id], result);
-      updateDepositUrl(result._id, "confirmation", true);
+      // Show a toast and go straight back to a fresh form instead of a confirmation screen.
+      toast.success("Deposit submitted. It is being checked and will appear in your transactions.");
+      resetFlow();
     } catch {
       // Keep the transfer instructions visible so submission can be retried.
     }
   }
 
   function resetFlow() {
-    updateDepositUrl(null, undefined, true);
+    updateDepositUrl(null);
     setFlowError("");
     setCopied(false);
     setAmountUSD("");
@@ -189,18 +165,12 @@ export default function DepositFundScreen() {
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              {submitted
-                ? "Deposit request"
-                : deposit
-                  ? "Transfer details"
-                  : "Deposit details"}
+              {deposit ? "Transfer details" : "Deposit details"}
             </h2>
             <p className="mt-1 text-[10px] text-slate-500">
-              {submitted
-                ? "Your transfer has been sent for review"
-                : deposit
-                  ? "Send the exact amount to the address below"
-                  : "Choose an asset and enter the amount to deposit"}
+              {deposit
+                ? "Send the exact amount to the address below"
+                : "Choose an asset and enter the amount to deposit"}
             </p>
           </div>
           <div
@@ -461,45 +431,7 @@ export default function DepositFundScreen() {
           </div>
         )}
 
-        {deposit && submitted && (
-          <div className="flex flex-col items-center px-6 py-12 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-50 text-emerald-600">
-              <CheckCircle2 size={27} />
-            </span>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">
-              Your deposit is being checked
-            </h3>
-            <p className="mt-2 max-w-sm text-xs leading-5 text-slate-600">
-              Your transfer confirmation has been submitted. The deposit is now
-              pending review and will appear in your transactions.
-            </p>
-            <div className="mt-5 grid w-full max-w-md grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 text-left sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                  Transfer amount
-                </p>
-                <p className="mt-1 break-all text-base font-bold leading-6 text-slate-900 sm:text-lg">
-                  {formatUsd(deposit.amountUSD ?? amountUSD)}
-                </p>
-              </div>
-              <div className="min-w-0 sm:pl-2">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                  Status
-                </p>
-                <p className="mt-1 whitespace-nowrap text-sm font-semibold capitalize text-amber-700">
-                  {deposit.status}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={resetFlow}
-              className="mt-6 h-11 rounded-xl bg-[#0645F5] px-6 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#3D70FF]"
-            >
-              Make another deposit
-            </button>
-          </div>
-        )}
+
       </section>
     </main>
   );

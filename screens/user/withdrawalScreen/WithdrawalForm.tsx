@@ -71,7 +71,6 @@ export default function WithdrawalForm({
   onReview,
   onBackFromReview,
   onReset,
-  onSubmitted,
   onSubmit,
 }: Props) {
   const [step, setStep] = useState<
@@ -213,7 +212,6 @@ export default function WithdrawalForm({
       const withdrawal = await onSubmit(request);
       setSubmittedWithdrawal(withdrawal);
       setStep("submitted");
-      onSubmitted?.(withdrawal);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -462,7 +460,8 @@ export default function WithdrawalForm({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-[#FFFFFF] transition hover:bg-[#3D70FF] sm:h-10 sm:min-h-10 sm:flex-1"
+                  disabled={amountExceedsBalance || !Number.isFinite(availableBalanceUsd)}
+                  className="inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-[#0645F5] px-3 text-xs font-bold uppercase tracking-wider text-[#FFFFFF] transition hover:bg-[#3D70FF] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:min-h-10 sm:flex-1"
                 >
                   Continue <ArrowRight size={14} />
                 </button>

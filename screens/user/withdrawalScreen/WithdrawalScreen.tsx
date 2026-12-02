@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWithdrawalEvents } from "@/lib/useWithdrawalEvents";
 import WithdrawalForm from "./WithdrawalForm";
-import {
-  initialWithdrawalConfig,
-  withdrawalNetworks,
-} from "./withdrawalConfig";
+import { initialWithdrawalConfig } from "./withdrawalConfig";
 import type { WithdrawalConfig, WithdrawalRequest } from "./withdrawalTypes";
 import {
   useCreateWithdrawal,
@@ -19,6 +16,7 @@ import { useWallets } from "@/features/wallets/hooks";
 import { useAuthStore } from "@/features/auth/store";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
 import PaymentConfirmation from "./PaymentConfirmation";
+import { toast } from "react-toastify";
 
 const minimumWithdrawalUsd = 100;
 
@@ -32,25 +30,6 @@ type Props = {
   onSubmit?: (request: WithdrawalRequest) => void;
 };
 
-const withdrawalDraftStorageKey = "hantecc:withdrawal-review";
-
-function isWithdrawalRequest(value: unknown): value is WithdrawalRequest {
-  if (typeof value !== "object" || value === null) return false;
-  const draft = value as Record<string, unknown>;
-  const asset = draft.asset;
-  if (asset !== "BTC" && asset !== "ETH" && asset !== "USDT") return false;
-  return (
-    typeof draft.fullName === "string" &&
-    typeof draft.phone === "string" &&
-    typeof draft.network === "string" &&
-    withdrawalNetworks[asset].some((network) => network === draft.network) &&
-    typeof draft.amountUsd === "number" &&
-    Number.isFinite(draft.amountUsd) &&
-    draft.amountUsd > 0 &&
-    typeof draft.payoutAddress === "string"
-  );
-}
-
 export default function WithdrawalScreen({
   config,
   onCancel,
@@ -58,8 +37,7 @@ export default function WithdrawalScreen({
 }: Props) {
   const queryClient = useQueryClient();
   const [withdrawalId, setWithdrawalId] = useState("");
-  const [urlReady, setUrlReady] = useState(false);
-  const [urlRevision, setUrlRevision] = useState(0);
+  const [formKey, setFormKey] = useState(0);
   const [flowStep, setFlowStep] = useState<
     "details" | "review" | "confirmation"
   >("details");
@@ -83,80 +61,14 @@ export default function WithdrawalScreen({
   const withdrawalQuery = useWithdrawal(withdrawalId);
   const user = useAuthStore((state) => state.user);
   const isRestoringWithdrawal =
-    !urlReady ||
-    (Boolean(withdrawalId) &&
-      withdrawalQuery.isPending &&
-      !withdrawalQuery.data);
+    Boolean(withdrawalId) && withdrawalQuery.isPending && !withdrawalQuery.data;
 
-  /* -------------------------------- URL sync -------------------------------- */
+  /* ------------------------------- Flow state ------------------------------- */
+  // The flow lives in component state only: the URL stays clean and a refresh starts over.
 
-  useEffect(() => {
-    function syncWithdrawalFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const id = params.get("withdrawalId") ?? "";
-      const step = params.get("step");
-      setWithdrawalId(id);
-      setDraftRestoreError("");
-      if (id) {
-        setReviewDraft(null);
-        setFlowStep("confirmation");
-      } else if (step === "review") {
-        try {
-          const stored = window.sessionStorage.getItem(
-            withdrawalDraftStorageKey,
-          );
-          if (!stored) throw new Error("No saved withdrawal review was found.");
-          const draft: unknown = JSON.parse(stored);
-          if (!isWithdrawalRequest(draft)) {
-            throw new Error("The saved withdrawal review is invalid.");
-          }
-          setReviewDraft(draft);
-          setFlowStep("review");
-        } catch (error) {
-          setReviewDraft(null);
-          setFlowStep("details");
-          setDraftRestoreError(
-            error instanceof Error
-              ? `Could not restore the withdrawal review: ${error.message}`
-              : "Could not restore the withdrawal review. Please enter your details again.",
-          );
-          const url = new URL(window.location.href);
-          url.searchParams.delete("step");
-          window.history.replaceState(null, "", url);
-        }
-      } else {
-        setReviewDraft(null);
-        setFlowStep("details");
-      }
-      setUrlReady(true);
-    }
-    function handlePopState() {
-      setUrlRevision((current) => current + 1);
-      syncWithdrawalFromUrl();
-    }
-    syncWithdrawalFromUrl();
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
-
-  function updateWithdrawalUrl(
-    id: string | null,
-    step?: "review" | "confirmation",
-    replace = false,
-  ) {
-    const url = new URL(window.location.href);
-    if (id) {
-      url.searchParams.set("withdrawalId", id);
-    } else {
-      url.searchParams.delete("withdrawalId");
-    }
-    if (step) url.searchParams.set("step", step);
-    else url.searchParams.delete("step");
-    if (replace) window.history.replaceState(null, "", url);
-    else window.history.pushState(null, "", url);
+  function updateWithdrawalUrl(id: string | null, step?: "review" | "confirmation") {
     setWithdrawalId(id ?? "");
     setFlowStep(step ?? "details");
-    setUrlReady(true);
   }
 
   function persistReviewDraft(request: WithdrawalRequest) {
@@ -166,29 +78,18 @@ export default function WithdrawalScreen({
       );
       return;
     }
-    window.sessionStorage.setItem(
-      withdrawalDraftStorageKey,
-      JSON.stringify(request),
-    );
     setReviewDraft(request);
     setDraftRestoreError("");
     updateWithdrawalUrl(null, "review");
   }
 
   function clearWithdrawalDraft() {
-    try {
-      window.sessionStorage.removeItem(withdrawalDraftStorageKey);
-    } catch {
-      setDraftRestoreError(
-        "The saved withdrawal details could not be cleared from this browser session.",
-      );
-    }
     setReviewDraft(null);
   }
 
   function returnToWithdrawalDetails() {
     clearWithdrawalDraft();
-    updateWithdrawalUrl(null, undefined, true);
+    updateWithdrawalUrl(null);
   }
 
   /* ------------------------------ Data refresh ------------------------------ */
@@ -289,12 +190,15 @@ export default function WithdrawalScreen({
   const persistWithdrawal = (withdrawal: Withdrawal) => {
     clearWithdrawalDraft();
     queryClient.setQueryData(["withdrawals", withdrawal._id], withdrawal);
-    updateWithdrawalUrl(withdrawal._id, "confirmation", true);
+    // Show a toast and remount a fresh form instead of a confirmation screen.
+    toast.success("Withdrawal request submitted. It is pending review and will appear in your transactions.");
+    setFormKey((key) => key + 1);
+    updateWithdrawalUrl(null);
   };
 
   const clearWithdrawalUrl = () => {
     clearWithdrawalDraft();
-    updateWithdrawalUrl(null, undefined, true);
+    updateWithdrawalUrl(null);
   };
 
   /* -------------------------------- Render --------------------------------- */
@@ -324,7 +228,7 @@ export default function WithdrawalScreen({
         <LoadingIndicator label="Restoring your withdrawal request…" />
       ) : (
         <WithdrawalForm
-          key={withdrawalId || `new-${urlRevision}`}
+          key={withdrawalId || `new-${formKey}`}
           isSubmitting={createWithdrawal.isPending || isRefreshingBalance}
           initialWithdrawal={withdrawalQuery.data}
           initialDraft={reviewDraft ?? undefined}

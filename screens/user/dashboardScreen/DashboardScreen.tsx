@@ -143,10 +143,13 @@ function PortfolioPanels({
   const free = freeMargin ?? 0;
   const inv = invested ?? 0;
   const pl = pnl ?? 0;
-  const equity = accountEquity ?? (free + inv + pl);
+  const equity = accountEquity ?? inv + pl;
   const pct = inv > 0 ? (pl / inv) * 100 : 0;
-  const investedShare =
-    equity > 0 ? Math.min(100, Math.max(0, (inv / equity) * 100)) : 0;
+  // Equity (invested + floating P/L) doesn't include free margin, so the bars compare the two
+  // against the funds they split between: free margin + invested.
+  const funds = Math.max(0, free) + Math.max(0, inv);
+  const freeShare = funds > 0 ? (Math.max(0, free) / funds) * 100 : 0;
+  const investedShare = funds > 0 ? (Math.max(0, inv) / funds) * 100 : 0;
 
   const negative = pl < 0;
   const flat = pl === 0;
@@ -176,7 +179,7 @@ function PortfolioPanels({
         footer={
           <div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">Share of equity</span>
+              <span className="text-slate-500">Share of funds invested</span>
               <span className="font-semibold tabular-nums text-slate-700">
                 {investedShare.toFixed(1)}%
               </span>
@@ -205,11 +208,35 @@ function PortfolioPanels({
           </span>
         }
         footer={
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
-            <span className="text-slate-500">Free margin</span>
-            <span className="font-semibold tabular-nums text-amber-600">
-              {formatUsd(freeMargin)}
-            </span>
+          <div className="space-y-2.5 border-t border-slate-100 pt-2.5">
+            <div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500">Free margin</span>
+                <span className="font-semibold tabular-nums text-amber-600">
+                  {formatUsd(freeMargin)}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${freeShare}%`, backgroundColor: "#f59e0b" }}
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500">Invested</span>
+                <span className="font-semibold tabular-nums text-blue-600">
+                  {formatUsd(invested)}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-blue-600"
+                  style={{ width: `${investedShare}%` }}
+                />
+              </div>
+            </div>
           </div>
         }
       >
@@ -382,10 +409,14 @@ export default function DashboardScreen() {
   const investedAmount = toNumber(account.totalInvested ?? data.investmentSummary?.totalInvested);
   const floatingProfit = toNumber(account.totalFloatingProfit ?? data.investmentSummary?.totalFloatingProfit);
   // Free margin and equity come from the backend so they always match the ledger
-  // (free margin = free cash + floating P&L; equity includes funds reserved for pending withdrawals).
+  // (free margin = free cash + floating P&L).
   const freeMargin = toNumber(account.freeMargin) ?? totalBalance;
+  // Equity = amount invested + floating profit/loss. Worked out here from those two figures so
+  // it can never include free cash or funds reserved for withdrawals.
   const accountEquity =
-    toNumber(account.equity) ?? (totalBalance ?? 0) + (investedAmount ?? 0) + (floatingProfit ?? 0);
+    investedAmount !== null && floatingProfit !== null
+      ? Math.round((investedAmount + floatingProfit) * 100) / 100
+      : null;
   const openPositions = toNumber(account.activePositionCount ?? investments.length);
   const pendingDepositRows = pendingDepositsQuery.data?.data ?? [];
   const pendingDepositAmount = pendingDepositRows.reduce(
