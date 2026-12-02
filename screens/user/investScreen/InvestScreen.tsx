@@ -393,11 +393,6 @@ export default function InvestScreen() {
               </div>
             </dl>
 
-            <p className="relative mt-2 text-[10px] text-slate-500">
-              {plan.side} · {plan.ticker} · Expected yield{" "}
-              {plan.roiPercent}% (projected, not guaranteed)
-            </p>
-
             <div className="relative mt-3 flex flex-wrap gap-1.5">
               {plan.assets.map((planAsset) => (
                 <span
