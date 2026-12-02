@@ -3,8 +3,18 @@
 import { useEffect, useState } from "react";
 import api from "@/shared/api/axios";
 
+export type WithdrawalAudience = "user" | "admin";
+
+const STREAM_URL: Record<WithdrawalAudience, string> = {
+  user: "/api/v1/withdrawals/events",
+  admin: "/api/v1/admin/withdrawals/events",
+};
+
 // Uses the same-origin Next.js API proxy and existing session cookies.
-export function useWithdrawalEvents(onChange: () => void) {
+export function useWithdrawalEvents(
+  onChange: () => void,
+  audience: WithdrawalAudience = "user",
+) {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
@@ -18,7 +28,7 @@ export function useWithdrawalEvents(onChange: () => void) {
       if (disposed) return;
 
       lastSignal = Date.now();
-      source = new EventSource("/api/v1/withdrawals/events");
+      source = new EventSource(STREAM_URL[audience]);
 
       source.addEventListener("ready", () => {
         connected = true;
@@ -75,7 +85,7 @@ export function useWithdrawalEvents(onChange: () => void) {
       if (retry !== undefined) clearTimeout(retry);
       clearInterval(fallback);
     };
-  }, [onChange]);
+  }, [onChange, audience]);
 
   return live;
 }

@@ -17,7 +17,7 @@ async function request<T>(
     directApiOrigin ||
     (typeof window !== "undefined"
       ? window.location.origin
-      : "http://localhost:3001");
+      : "https://trade-lab-topaz.vercel.app");
   const url = new URL(path, `${baseURL}/`);
   for (const [key, value] of Object.entries(config.params ?? {}))
     if (value !== undefined && value !== "")

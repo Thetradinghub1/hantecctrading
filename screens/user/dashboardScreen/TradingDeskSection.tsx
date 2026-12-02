@@ -460,7 +460,7 @@ export default function TradingDeskSection() {
             <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-blue-700">
               Account mode
             </p>
-            <h2 className="mt-1 text-sm font-bold text-slate-950">Simulated trading desk</h2>
+            <h2 className="mt-1 text-sm font-bold text-slate-950">Trading desk</h2>
             <p className="mt-1 text-[10px] text-slate-600">
               Positions and performance are shown in USD.
             </p>

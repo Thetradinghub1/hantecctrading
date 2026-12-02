@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Browser API calls use the same-origin Next.js proxy at `/api/v1/*` so the backend's HTTP-only session cookies work on localhost and the deployed app. The proxy forwards requests to `http://localhost:3001` by default. Set the server-side `TRADE_API_ORIGIN` to a different backend origin if needed; do not include `/api/v1`. `NEXT_PUBLIC_API_URL` is also accepted by the proxy for compatibility. Set `NEXT_PUBLIC_API_DIRECT=true` only to bypass the proxy during debugging. Mutations include `X-App-Request: sandbox`.
+Browser API calls use the same-origin Next.js proxy at `/api/v1/*` so the backend's HTTP-only session cookies work on localhost and the deployed app. The proxy forwards requests to `https://trade-lab-topaz.vercel.app` by default. Set the server-side `TRADE_API_ORIGIN` to a different backend origin if needed; do not include `/api/v1`. `NEXT_PUBLIC_API_URL` is also accepted by the proxy for compatibility. Set `NEXT_PUBLIC_API_DIRECT=true` only to bypass the proxy during debugging. Mutations include `X-App-Request: sandbox`.
 
 ## Organization
 

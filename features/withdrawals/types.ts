@@ -2,7 +2,7 @@ import type { Asset } from "@/features/wallets/types";
 export type WithdrawalNetwork =
   "Bitcoin Native" | "Ethereum (ERC20)" | "TRON (TRC20)";
 export type WithdrawalStatus =
-  "pending" | "approved" | "completed" | "rejected";
+  "pending" | "approved" | "rejected";
 export interface WithdrawalInput {
   asset: Asset;
   amountUSD: string;

@@ -28,7 +28,6 @@ import TradingDeskSection from "./TradingDeskSection";
 import { useAllDashboardData } from "@/features/dashboard/hooks";
 import { useWallets } from "@/features/wallets/hooks";
 import { useDeposits } from "@/features/deposits/hooks";
-import { useWithdrawals } from "@/features/withdrawals/hooks";
 
 /* -------------------------------------------------------------------------- */
 /*  Helpers                                                                   */
@@ -358,7 +357,6 @@ export default function DashboardScreen() {
   const dashboard = useAllDashboardData();
   const wallets = useWallets();
   const pendingDepositsQuery = useDeposits({ status: "pending", page: 1 });
-  const pendingWithdrawalsQuery = useWithdrawals({ page: 1 });
 
   if (dashboard.isPending)
     return <LoadingIndicator label="Loading your dashboard…" className="p-4" />;
@@ -383,25 +381,23 @@ export default function DashboardScreen() {
   const totalBalance = toNumber(wallets.data?.balance);
   const investedAmount = toNumber(account.totalInvested ?? data.investmentSummary?.totalInvested);
   const floatingProfit = toNumber(account.totalFloatingProfit ?? data.investmentSummary?.totalFloatingProfit);
-  const freeMargin = totalBalance;
+  // Free margin and equity come from the backend so they always match the ledger
+  // (free margin = free cash + floating P&L; equity includes funds reserved for pending withdrawals).
+  const freeMargin = toNumber(account.freeMargin) ?? totalBalance;
+  const accountEquity =
+    toNumber(account.equity) ?? (totalBalance ?? 0) + (investedAmount ?? 0) + (floatingProfit ?? 0);
   const openPositions = toNumber(account.activePositionCount ?? investments.length);
   const pendingDepositRows = pendingDepositsQuery.data?.data ?? [];
-  const pendingWithdrawalRows = (pendingWithdrawalsQuery.data?.data ?? []).filter(
-    (withdrawal) => withdrawal.status === "pending" || withdrawal.status === "approved",
-  );
   const pendingDepositAmount = pendingDepositRows.reduce(
     (sum, deposit) => sum + (toNumber(deposit.amountUSD) ?? 0),
     0,
   );
-  const pendingWithdrawalAmount = pendingWithdrawalRows.reduce(
-    (sum, withdrawal) => sum + (toNumber(withdrawal.amountUSD) ?? 0),
-    0,
-  );
+  // Pending withdrawals come from the API: every unreviewed (status "pending") withdrawal
+  // across all pages. Approved/completed ones have already been paid out.
+  const pendingWithdrawalAmount = toNumber(pending.withdrawals?.amountUSD) ?? 0;
   const pendingDepositCount =
     pendingDepositsQuery.data?.pagination.total ?? pendingDepositRows.length;
-  // Keep the count and amount based on the exact same in-progress records.
-  // pagination.total includes completed/rejected records, so it must not be used here.
-  const pendingWithdrawalCount = pendingWithdrawalRows.length;
+  const pendingWithdrawalCount = pending.withdrawals?.count ?? 0;
 
   const firstName = String(userData.name ?? userData.fullName ?? "").trim().split(" ")[0] || undefined;
 
@@ -422,7 +418,7 @@ export default function DashboardScreen() {
     },
     {
       label: "Pending withdrawals",
-      value: pendingWithdrawalsQuery.isPending ? "Loading…" : formatUsd(pendingWithdrawalAmount),
+      value: formatUsd(pendingWithdrawalAmount),
       note: `${pendingWithdrawalCount} in progress`,
       icon: Clock3,
       color: "bg-amber-100 text-amber-700",
@@ -476,13 +472,13 @@ export default function DashboardScreen() {
         </div>
       </header>
 
-      {/* Equity = free margin + total invested + floating P&L */}
+      {/* Equity and free margin are calculated by the API (see dashboard.service.ts) */}
       <PortfolioPanels
         freeMargin={freeMargin}
         invested={investedAmount}
         pnl={floatingProfit}
         openPositions={openPositions}
-        accountEquity={(freeMargin ?? 0) + (investedAmount ?? 0) + (floatingProfit ?? 0)}
+        accountEquity={accountEquity}
       />
 
       <MarketStrip />

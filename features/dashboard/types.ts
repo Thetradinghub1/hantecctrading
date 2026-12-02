@@ -48,7 +48,10 @@ export interface AllDashboardData {
   activeInvestments?: Array<Record<string, unknown>>;
   closedInvestments?: Array<Record<string, unknown>>;
   marketSnapshot?: { available?: boolean; data?: unknown } | unknown;
-  pending?: Record<string, number | string | null | undefined>;
+  pending?: {
+    deposits?: { amountUSD?: number | string; count?: number };
+    withdrawals?: { amountUSD?: number | string; count?: number };
+  };
   recentActivity?: Array<Record<string, unknown>>;
   plans?: Array<Record<string, unknown>>;
   depositAddresses?: Array<Record<string, unknown>>;

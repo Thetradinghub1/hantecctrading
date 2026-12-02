@@ -39,25 +39,14 @@ export default function WithdrawalsScreen() {
         { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Created" },
       ]}
-      statuses={["Pending", "Approved", "Completed", "Rejected"]}
+      statuses={["Pending", "Approved", "Rejected"]}
       loading={withdrawals.isPending}
       error={withdrawals.error?.message ?? review.error?.message}
       actionsDisabled={review.isPending}
-      actionLabel={(row) =>
-        row.status === "Pending"
-          ? "Approve"
-          : row.status === "Approved"
-            ? "Complete"
-            : null
-      }
-      onAction={(row) =>
-        review.mutate({
-          id: row.id,
-          decision: row.status === "Pending" ? "approve" : "complete",
-        })
-      }
+      actionLabel={(row) => (row.status === "Pending" ? "Approve" : null)}
+      onAction={(row) => review.mutate({ id: row.id, decision: "approve" })}
       secondaryActionLabel={(row) =>
-        ["Pending", "Approved"].includes(row.status) ? "Reject" : null
+        row.status === "Pending" ? "Reject" : null
       }
       onSecondaryAction={(row) => {
         review.reset();

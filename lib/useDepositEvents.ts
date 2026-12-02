@@ -31,6 +31,17 @@ function refreshDepositData(qc: QueryClient, audience: DepositAudience) {
   });
 }
 
+// Addresses are set by an admin, so refetch them on their own event, and again
+// whenever the stream (re)connects, since a change sent while offline is missed.
+function refreshDepositAddresses(qc: QueryClient) {
+  void qc.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      queryKey[0] === "deposits" &&
+      (queryKey[1] === "assets" || queryKey[1] === "address"),
+  });
+  void qc.invalidateQueries({ queryKey: ["all-dashboard-data"] });
+}
+
 /**
  * Subscribes to the deposit SSE stream through the same-origin proxy and
  * invalidates the React Query caches so balances and deposit lists refetch
@@ -48,7 +59,10 @@ export function useDepositEvents(audience: DepositAudience) {
     let connected = false;
     let lastSignal = Date.now();
 
-    const refresh = () => refreshDepositData(qc, audience);
+    const refresh = () => {
+      refreshDepositData(qc, audience);
+      if (audience === "user") refreshDepositAddresses(qc);
+    };
 
     const connect = () => {
       if (disposed) return;
@@ -66,7 +80,11 @@ export function useDepositEvents(audience: DepositAudience) {
       });
       source.addEventListener("deposit.updated", () => {
         lastSignal = Date.now();
-        refresh();
+        refreshDepositData(qc, audience);
+      });
+      source.addEventListener("deposit.address.updated", () => {
+        lastSignal = Date.now();
+        refreshDepositAddresses(qc);
       });
       source.onerror = reconnect;
     };

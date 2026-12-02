@@ -3,6 +3,7 @@
 import { Settings2 } from "lucide-react";
 import PersonalInfoForm from "./PersonalInfoForm";
 import PasswordChangeForm from "./PasswordChangeForm";
+import CardsSection from "./CardsSection";
 
 export default function SettingsScreen() {
   return (
@@ -16,12 +17,13 @@ export default function SettingsScreen() {
             Account settings
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Update your profile details and password.
+            Update your profile, password and payment cards.
           </p>
         </div>
       </header>
       <PersonalInfoForm />
       <PasswordChangeForm />
+      <CardsSection />
       <p className="text-xs text-slate-500">
         To change the email address on your account, contact support.
       </p>

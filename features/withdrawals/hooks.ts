@@ -73,7 +73,7 @@ export function useReviewWithdrawal() {
   return useMutation({
     mutationFn: async (input: {
       id: string;
-      decision: "approve" | "reject" | "complete";
+      decision: "approve" | "reject";
       reason?: string;
     }) => {
       const body =

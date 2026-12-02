@@ -105,10 +105,13 @@ export default function WithdrawalForm({
   const [showValidationErrors, setShowValidationErrors] = useState(false);
   const [gasFeeAcknowledged, setGasFeeAcknowledged] = useState(false);
 
+  // The query behind initialWithdrawal is refreshed by the SSE stream, so show it
+  // rather than the copy captured when this form mounted, which never updates.
+  const shownWithdrawal = initialWithdrawal ?? submittedWithdrawal;
   const amountValue = Number(amount);
-  const submittedAmountUsd = submittedWithdrawal?.amountUSD?.trim()
-    ? Number.isFinite(Number(submittedWithdrawal.amountUSD))
-      ? Number(submittedWithdrawal.amountUSD)
+  const submittedAmountUsd = shownWithdrawal?.amountUSD?.trim()
+    ? Number.isFinite(Number(shownWithdrawal.amountUSD))
+      ? Number(shownWithdrawal.amountUSD)
       : null
     : Number.isFinite(amountValue) && amountValue > 0
       ? amountValue
@@ -658,7 +661,7 @@ export default function WithdrawalForm({
           </div>
         )}
 
-        {step === "submitted" && submittedWithdrawal && (
+        {step === "submitted" && shownWithdrawal && (
           <div className="flex flex-col items-center px-6 py-12 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
               <CheckCircle2 size={27} />
@@ -670,7 +673,7 @@ export default function WithdrawalForm({
               Your withdrawal request was submitted successfully. Its current
               status is{" "}
               <span className="font-semibold capitalize">
-                {submittedWithdrawal.status}
+                {shownWithdrawal.status}
               </span>
               . You can track updates in your withdrawal history.
             </p>
@@ -684,10 +687,18 @@ export default function WithdrawalForm({
                   : `$${formatUsd(submittedAmountUsd)} USD`}
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                {submittedWithdrawal.asset} · {submittedWithdrawal.network}
+                {shownWithdrawal.asset} · {shownWithdrawal.network}
               </p>
-              <p className="mt-1 text-xs font-semibold capitalize text-amber-700">
-                Status: {submittedWithdrawal.status}
+              <p
+                className={`mt-1 text-xs font-semibold capitalize ${
+                  shownWithdrawal.status === "approved"
+                    ? "text-emerald-700"
+                    : shownWithdrawal.status === "rejected"
+                      ? "text-rose-700"
+                      : "text-amber-700"
+                }`}
+              >
+                Status: {shownWithdrawal.status}
               </p>
             </div>
             <button

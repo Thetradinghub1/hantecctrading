@@ -71,6 +71,7 @@ export default function WithdrawalScreen({
   // Modal State
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [pendingRequest, setPendingRequest] = useState<WithdrawalRequest | null>(null);
+  const [isRefreshingBalance, setIsRefreshingBalance] = useState(false);
 
   // Promise Refs to handle pausing the form submission until payment is confirmed
   const paymentResolverRef = useRef<((w: Withdrawal) => void) | null>(null);
@@ -204,11 +205,33 @@ export default function WithdrawalScreen({
   /* --------------------------- Submit flow --------------------------- */
 
   // 1. User clicks "Confirm" on the Review screen
-  const submit = (request: WithdrawalRequest): Promise<Withdrawal> => {
+  const submit = async (request: WithdrawalRequest): Promise<Withdrawal> => {
     if (request.amountUsd < minimumWithdrawalUsd) {
-      return Promise.reject(
-        new Error(`The minimum withdrawal amount is $${minimumWithdrawalUsd.toLocaleString()}.`)
+      throw new Error(
+        `The minimum withdrawal amount is $${minimumWithdrawalUsd.toLocaleString()}.`,
       );
+    }
+
+    // Fetch the balance again so the fee modal never opens on stale data.
+    setIsRefreshingBalance(true);
+    try {
+      const fresh = await wallets.refetch();
+      const freshBalanceUsd = Number(fresh.data?.balance);
+      if (fresh.isError || !Number.isFinite(freshBalanceUsd)) {
+        throw new Error(
+          "Could not refresh your balance. Please try again.",
+        );
+      }
+      if (request.amountUsd > freshBalanceUsd) {
+        throw new Error(
+          `Your available balance is now $${freshBalanceUsd.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}, which is less than the requested amount.`,
+        );
+      }
+    } finally {
+      setIsRefreshingBalance(false);
     }
 
     // Open the payment modal instead of submitting immediately
@@ -302,7 +325,7 @@ export default function WithdrawalScreen({
       ) : (
         <WithdrawalForm
           key={withdrawalId || `new-${urlRevision}`}
-          isSubmitting={createWithdrawal.isPending}
+          isSubmitting={createWithdrawal.isPending || isRefreshingBalance}
           initialWithdrawal={withdrawalQuery.data}
           initialDraft={reviewDraft ?? undefined}
           initialStep={flowStep === "review" ? "review" : "details"}
@@ -360,10 +383,9 @@ export default function WithdrawalScreen({
                   <span className="text-sm font-semibold text-slate-800">
                     {withdrawal.amountUSD ? `$${Number(withdrawal.amountUSD).toFixed(2)} USD` : "USD amount unavailable"}
                   </span>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${withdrawal.status === "completed" ? "bg-emerald-50 text-emerald-700"
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${withdrawal.status === "approved" ? "bg-emerald-50 text-emerald-700"
                     : withdrawal.status === "rejected" ? "bg-rose-50 text-rose-700"
-                      : withdrawal.status === "approved" ? "bg-blue-50 text-blue-700"
-                        : "bg-amber-50 text-amber-700"
+                      : "bg-amber-50 text-amber-700"
                     }`}>
                     {withdrawal.status}
                   </span>
