@@ -346,7 +346,7 @@ export default function CreateInvestmentModal({
   const plans = useInvestmentPlans(1);
   const create = useAdminCreateInvestment();
 
-  const planOptions = (plans.data?.data ?? []).filter((plan) => plan.active);
+  const planOptions = (plans.data?.data ?? []).filter((plan) => plan.isActive);
   const selectedPlan = planOptions.find((plan) => plan._id === planId);
 
   const amountIsValid = isValidAmount(amount);
@@ -354,8 +354,8 @@ export default function CreateInvestmentModal({
   const amountWithinPlanLimits =
     Boolean(selectedPlan) &&
     amountIsValid &&
-    amountValue >= (selectedPlan?.minUsdCents ?? 0) / 100 &&
-    amountValue <= (selectedPlan?.maxUsdCents ?? 0) / 100;
+    amountValue >= (selectedPlan?.minAmountUSD ?? 0) &&
+    amountValue <= (selectedPlan?.maxAmountUSD ?? 0);
   const canSubmit =
     Boolean(user) &&
     Boolean(planId) &&
@@ -455,8 +455,8 @@ export default function CreateInvestmentModal({
             <div className="-mt-1 space-y-0.5 text-[10px] leading-4 text-slate-500">
               <p>
                 Plan range:{" "}
-                {usdFormat.format(selectedPlan.minUsdCents / 100)}–
-                {usdFormat.format(selectedPlan.maxUsdCents / 100)} USD.
+                {usdFormat.format(selectedPlan.minAmountUSD)}–
+                {usdFormat.format(selectedPlan.maxAmountUSD)} USD.
               </p>
               <p>
                 {selectedPlan.ticker}
@@ -496,8 +496,8 @@ export default function CreateInvestmentModal({
           {amountIsValid && selectedPlan && !amountWithinPlanLimits && (
             <p role="alert" className="-mt-1 text-xs text-rose-700">
               Amount must be between{" "}
-              {usdFormat.format(selectedPlan.minUsdCents / 100)} and{" "}
-              {usdFormat.format(selectedPlan.maxUsdCents / 100)}.
+              {usdFormat.format(selectedPlan.minAmountUSD)} and{" "}
+              {usdFormat.format(selectedPlan.maxAmountUSD)}.
             </p>
           )}
 

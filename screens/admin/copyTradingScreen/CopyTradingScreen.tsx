@@ -18,7 +18,7 @@ export default function CopyTradingScreen() {
     accountName: copy.accountName ?? "Deleted account",
     name: cleanDisplayName(copy.targetName),
     amount: Number(copy.amountUSD),
-    asset: copy.asset,
+    asset: copy.targetSnapshot?.specialization ?? "—",
     date: new Date(copy.createdAt).toLocaleDateString(),
     status: displayStatus(copy.status),
     detail: copy.userId,
@@ -34,7 +34,7 @@ export default function CopyTradingScreen() {
         { key: "id", label: "Copy ID" },
         { key: "detail", label: "User ID" },
         { key: "name", label: "Trader" },
-        { key: "asset", label: "Asset" },
+        { key: "asset", label: "Specialization" },
         { key: "amount", label: "Amount (USD)" },
         { key: "date", label: "Created" },
       ]}
