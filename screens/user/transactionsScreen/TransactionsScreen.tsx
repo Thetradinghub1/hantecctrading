@@ -72,6 +72,13 @@ function matchesDate(dateValue: string, filter: DateFilter) {
   return date >= start && date <= now;
 }
 
+// Ledger entries that are internal bookkeeping and are never shown to the user:
+// admin balance credits/debits and the reserve/release entries created around a withdrawal.
+const isHiddenLedgerKind = (kind: unknown) => {
+  const k = String(kind ?? "").toLowerCase().replace(/[\s_-]/g, "");
+  return k.startsWith("admin") || k === "withdrawalreserved" || k === "withdrawalreleased";
+};
+
 export default function TransactionsScreen() {
   const [page, setPage] = useState(1);
   const transactionsQuery = useTransactions(page);
@@ -80,11 +87,9 @@ export default function TransactionsScreen() {
   const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
   const transactions: Transaction[] = [
     ...(transactionsQuery.data?.data ?? [])
-      // Admin credits/debits are internal adjustments and are not shown to the user.
+      // Internal ledger entries (admin adjustments, withdrawal reserve/release) are not shown to the user.
       .filter((item) => {
-        const kind = item.kind.toLowerCase();
-        // Matches "AdminCredit", "AdminDebit" and the raw "admin_balance_*" kinds.
-        return !kind.startsWith("admin");
+        return !isHiddenLedgerKind(item.kind);
       })
       .map((item) => {
       const normalizedKind = item.kind.toLowerCase();

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   ArrowDownLeft,
@@ -133,7 +132,9 @@ function PortfolioPanels({
   pnl,
   openPositions,
   accountEquity,
+  reserved,
 }: {
+  reserved: number | null;
   freeMargin: number | null;
   invested: number | null;
   pnl: number | null;
@@ -143,10 +144,11 @@ function PortfolioPanels({
   const free = freeMargin ?? 0;
   const inv = invested ?? 0;
   const pl = pnl ?? 0;
-  const equity = accountEquity ?? inv + pl;
+  // Equity comes from the API (available balance + invested + floating P/L). If it is missing
+  // (live quotes incomplete, so P/L is unknown) free margin equals free cash, so free + invested is equity.
+  const equity = accountEquity ?? free + inv + (reserved ?? 0);
   const pct = inv > 0 ? (pl / inv) * 100 : 0;
-  // Equity (invested + floating P/L) doesn't include free margin, so the bars compare the two
-  // against the funds they split between: free margin + invested.
+  // The bars compare free margin and invested capital against the funds they split between.
   const funds = Math.max(0, free) + Math.max(0, inv);
   const freeShare = funds > 0 ? (Math.max(0, free) / funds) * 100 : 0;
   const investedShare = funds > 0 ? (Math.max(0, inv) / funds) * 100 : 0;
@@ -379,8 +381,14 @@ function TickerCard({ ticker }: { ticker: MarketTicker }) {
 /*  Screen                                                                    */
 /* -------------------------------------------------------------------------- */
 
+// Ledger entries that are internal bookkeeping and are never shown to the user:
+// admin balance credits/debits and the reserve/release entries created around a withdrawal.
+const isHiddenLedgerKind = (kind: unknown) => {
+  const k = String(kind ?? "").toLowerCase().replace(/[\s_-]/g, "");
+  return k.startsWith("admin") || k === "withdrawalreserved" || k === "withdrawalreleased";
+};
+
 export default function DashboardScreen() {
-  const shouldReduceMotion = useReducedMotion();
   const dashboard = useAllDashboardData();
   const wallets = useWallets();
   const pendingDepositsQuery = useDeposits({ status: "pending", page: 1 });
@@ -403,20 +411,24 @@ export default function DashboardScreen() {
   const pending = data.pending ?? {};
   const investments = Array.isArray(data.activeInvestments) ? data.activeInvestments : [];
   const closedInvestments = Array.isArray(data.closedInvestments) ? data.closedInvestments : [];
-  const recentRows = Array.isArray(data.recentActivity) ? data.recentActivity.slice(0, 5) : [];
+  // Internal ledger entries (admin adjustments, withdrawal reserve/release) are not shown to the user.
+  const recentRows = Array.isArray(data.recentActivity)
+    ? data.recentActivity
+        .filter((row: any) => !isHiddenLedgerKind(row.type ?? row.kind))
+        .slice(0, 5)
+    : [];
 
   const totalBalance = toNumber(wallets.data?.balance);
   const investedAmount = toNumber(account.totalInvested ?? data.investmentSummary?.totalInvested);
   const floatingProfit = toNumber(account.totalFloatingProfit ?? data.investmentSummary?.totalFloatingProfit);
   // Free margin and equity come from the backend so they always match the ledger
-  // (free margin = free cash + floating P&L).
+  // (free margin = free cash + floating P&L; equity = available + invested + floating P&L).
   const freeMargin = toNumber(account.freeMargin) ?? totalBalance;
-  // Equity = amount invested + floating profit/loss. Worked out here from those two figures so
-  // it can never include free cash or funds reserved for withdrawals.
-  const accountEquity =
-    investedAmount !== null && floatingProfit !== null
-      ? Math.round((investedAmount + floatingProfit) * 100) / 100
-      : null;
+  // Equity = available + reserved (pending withdrawals) + total invested + floating profit/loss. It is calculated by the
+  // API (dashboard.service.ts); the screen only displays it.
+  const accountEquity = toNumber(account.equity);
+  // Funds held for pending withdrawals: still the user's money until approved, so they count in equity.
+  const reservedAmount = toNumber(account.reservedBalance);
   const openPositions = toNumber(account.activePositionCount ?? investments.length);
   const pendingDepositRows = pendingDepositsQuery.data?.data ?? [];
   const pendingDepositAmount = pendingDepositRows.reduce(
@@ -463,10 +475,7 @@ export default function DashboardScreen() {
   ];
 
   return (
-    <motion.main
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: "easeOut" }}
+    <main
       className="mx-auto w-full max-w-7xl space-y-6 pb-8"
     >
       {/* Hero: the balance is the one thing that gets emphasis */}
@@ -510,6 +519,7 @@ export default function DashboardScreen() {
         pnl={floatingProfit}
         openPositions={openPositions}
         accountEquity={accountEquity}
+        reserved={reservedAmount}
       />
 
       <MarketStrip />
@@ -632,6 +642,6 @@ export default function DashboardScreen() {
           </div>
         )}
       </section>
-    </motion.main>
+    </main>
   );
 }

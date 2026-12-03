@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   ArrowDownToLine,
@@ -116,7 +115,6 @@ const dateLabel = (value: string) =>
   });
 
 export function AdminDashboardScreen() {
-  const shouldReduceMotion = useReducedMotion();
   const dashboard = useAdminDashboard();
   const pendingDeposits = useAdminDeposits({ status: "pending", page: 1 });
   const pendingWithdrawals = useAdminWithdrawals({ status: "pending", page: 1 });
@@ -143,10 +141,7 @@ export function AdminDashboardScreen() {
   const activity = transactions.data?.data ?? [];
 
   return (
-    <motion.main
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: "easeOut" }}
+    <main
       className="mx-auto w-full max-w-7xl space-y-5 pb-8"
     >
       <header className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white shadow-lg sm:p-8">
@@ -328,6 +323,6 @@ export function AdminDashboardScreen() {
           </div>
         )}
       </section>
-    </motion.main>
+    </main>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { ReactNode, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import AdminSidebar from "./AdminSidebar";
 import AdminTopNav from "./AdminTopNav";
@@ -15,7 +14,6 @@ interface AdminLayoutProps {
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const shouldReduceMotion = useReducedMotion();
   const isDashboard = pathname === "/admin/dashboard";
 
   return (
@@ -41,14 +39,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           {isDashboard ? (
             children
           ) : (
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.3, ease: "easeOut" }}
-            >
-              {children}
-            </motion.div>
+            <div key={pathname}>{children}</div>
           )}
         </main>
       </div>

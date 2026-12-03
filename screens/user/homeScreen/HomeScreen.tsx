@@ -2,7 +2,6 @@
 
   import React, { useState } from "react";
   import Link from "next/link";
-  import { motion, useReducedMotion } from "framer-motion";
   import { useMe, useLogout } from "@/features/auth/hooks";
   import { homeForRole } from "@/features/auth/utils";
   import {
@@ -174,18 +173,9 @@
   ];
 
   export default function HanteccTrading() {
-    const reduceMotion = useReducedMotion();
     const session = useMe();
     const logout = useLogout();
     const authenticatedUser = session.isError ? null : session.data;
-    const sectionMotion = reduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 24 },
-          whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 0.14 },
-          transition: { duration: 0.65, ease: "easeOut" as const },
-        };
     const [mobileOpen, setMobileOpen] = useState(false);
     const [selectedPlanId, setSelectedPlanId] = useState<string>("gold");
     const [depositInput, setDepositInput] = useState<string>("10000");
@@ -423,15 +413,12 @@
 
         <main>
           {/* Hero with Market Chart Background */}
-          <motion.section {...sectionMotion} className="relative min-h-screen flex items-center pt-28 pb-14 sm:pt-32 sm:pb-20 px-5 sm:px-8 overflow-hidden">
+          <section className="relative min-h-screen flex items-center pt-28 pb-14 sm:pt-32 sm:pb-20 px-5 sm:px-8 overflow-hidden">
             {/* Background Chart Image */}
-            <motion.div
+            <div
               aria-hidden="true"
               className="absolute inset-0 bg-cover bg-center bg-no-repeat pointer-events-none"
               style={{ backgroundImage: `url(${HERO_CHART_BG})` }}
-              initial={reduceMotion ? false : { opacity: 0.15, scale: 1.02 }}
-              animate={reduceMotion ? undefined : { opacity: 0.36, scale: 1 }}
-              transition={{ duration: 1.4, ease: "easeOut" }}
             />
             {/* Warm Dark Vignette */}
             <div
@@ -443,11 +430,8 @@
               className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[320px] bg-blue-600/15 blur-[120px] rounded-full pointer-events-none"
             />
 
-            <motion.div
+            <div
               className="relative z-10 max-w-4xl mx-auto text-center"
-              initial={reduceMotion ? false : { opacity: 0, y: 28 }}
-              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, ease: "easeOut", delay: 0.15 }}
             >
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-600/15 backdrop-blur-md border border-blue-600/30 text-blue-500 text-xs font-semibold tracking-wider uppercase mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
@@ -532,8 +516,8 @@
                   </span>
                 </div>
               </div>
-            </motion.div>
-          </motion.section>
+            </div>
+          </section>
 
           {/* Auto-Scrolling Market Reference Strip */}
           <div className="border-y border-slate-200 bg-[#FFFFFF]/90 backdrop-blur-md text-slate-900 overflow-hidden hantec-marquee-wrapper">
@@ -578,7 +562,7 @@
           </div>
 
           {/* 3-Step Glass Card Banner */}
-          <motion.section {...sectionMotion}
+          <section
             id="quick-start"
             className="relative py-16 sm:py-20 px-5 sm:px-8 border-b border-slate-200 bg-[#FFFFFF] overflow-hidden"
           >
@@ -634,10 +618,10 @@
                 </Link>
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* Key Metrics */}
-          <motion.section {...sectionMotion} className="py-12 px-5 sm:px-8">
+          <section className="py-12 px-5 sm:px-8">
             <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
               {[
                 {
@@ -677,10 +661,10 @@
                 </div>
               ))}
             </div>
-          </motion.section>
+          </section>
 
           {/* Overview & Glassmorphism Ledger Preview */}
-          <motion.section {...sectionMotion}
+          <section
             id="overview"
             className="py-16 px-5 sm:px-8 bg-[#FFFFFF] border-y border-slate-200"
           >
@@ -816,10 +800,10 @@
                 </div>
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* Plans + Glassmorphism Estimator */}
-          <motion.section {...sectionMotion} id="plans" className="py-16 px-5 sm:px-8">
+          <section id="plans" className="py-16 px-5 sm:px-8">
             <div className="max-w-7xl mx-auto">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                 <div>
@@ -973,10 +957,10 @@
                 </div>
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* Testimonials */}
-          <motion.section {...sectionMotion}
+          <section
             id="reviews"
             className="py-16 px-5 sm:px-8 bg-[#FFFFFF] border-y border-slate-200"
           >
@@ -1034,10 +1018,10 @@
                 ))}
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* FAQ */}
-          <motion.section {...sectionMotion} id="faq" className="py-16 px-5 sm:px-8">
+          <section id="faq" className="py-16 px-5 sm:px-8">
             <div className="max-w-3xl mx-auto">
               <div className="text-center mb-10">
                 <p className="text-xs font-semibold uppercase tracking-wider text-blue-500 mb-2">
@@ -1092,10 +1076,10 @@
                 })}
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* Contact Section */}
-          <motion.section {...sectionMotion}
+          <section
             id="contact"
             className="relative py-16 sm:py-20 px-5 sm:px-8 bg-[#FFFFFF] border-t border-slate-200 overflow-hidden"
           >
@@ -1242,7 +1226,7 @@
                 )}
               </form>
             </div>
-          </motion.section>
+          </section>
         </main>
 
         {/* Footer */}
