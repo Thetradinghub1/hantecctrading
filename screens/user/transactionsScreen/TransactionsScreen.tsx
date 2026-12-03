@@ -26,8 +26,6 @@ const typeOptions = [
   "All types",
   "Deposit",
   "Withdrawal",
-  "Investment",
-  "Copy Trade",
 ] as const;
 
 const dateOptions: DateFilter[] = [
@@ -72,11 +70,11 @@ function matchesDate(dateValue: string, filter: DateFilter) {
   return date >= start && date <= now;
 }
 
-// Ledger entries that are internal bookkeeping and are never shown to the user:
-// admin balance credits/debits and the reserve/release entries created around a withdrawal.
-const isHiddenLedgerKind = (kind: unknown) => {
+// Users only see deposits and withdrawals. Everything else in the ledger (investments, copy
+// trades, admin adjustments, withdrawal reserve/release entries) is internal and stays hidden.
+const isUserVisibleKind = (kind: unknown) => {
   const k = String(kind ?? "").toLowerCase().replace(/[\s_-]/g, "");
-  return k.startsWith("admin") || k === "withdrawalreserved" || k === "withdrawalreleased";
+  return k === "deposit" || k === "withdrawal" || k === "demodeposit" || k === "demowithdrawal";
 };
 
 export default function TransactionsScreen() {
@@ -87,9 +85,9 @@ export default function TransactionsScreen() {
   const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
   const transactions: Transaction[] = [
     ...(transactionsQuery.data?.data ?? [])
-      // Internal ledger entries (admin adjustments, withdrawal reserve/release) are not shown to the user.
+      // Only deposits and withdrawals are shown to the user.
       .filter((item) => {
-        return !isHiddenLedgerKind(item.kind);
+        return isUserVisibleKind(item.kind);
       })
       .map((item) => {
       const normalizedKind = item.kind.toLowerCase();

@@ -17,7 +17,10 @@ async function request<T>(
     directApiOrigin ||
     (typeof window !== "undefined"
       ? window.location.origin
-      : "https://hantecctrading-backend.onrender.com");
+      : process.env.TRADE_API_ORIGIN ||
+      (process.env.NODE_ENV === "development"
+        ? "http://localhost:3001"
+        : "https://hantecctrading-backend.onrender.com"));
   const url = new URL(path, `${baseURL}/`);
   for (const [key, value] of Object.entries(config.params ?? {}))
     if (value !== undefined && value !== "")

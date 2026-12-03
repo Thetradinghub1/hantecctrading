@@ -1,7 +1,10 @@
+const isDev = process.env.NODE_ENV === "development";
+
 const API_ORIGIN = (
   process.env.TRADE_API_ORIGIN ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://hantecctrading-backend.onrender.com"
+  (isDev
+    ? "http://localhost:3001" // <- your local backend's port
+    : "https://hantecctrading-backend.onrender.com")
 ).replace(/\/$/, "");
 
 type RouteContext = { params: Promise<{ path: string[] }> };
