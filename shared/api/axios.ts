@@ -2,8 +2,35 @@ const directApiOrigin =
   process.env.NEXT_PUBLIC_API_DIRECT === "true"
     ? process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "")
     : undefined;
+
 type ApiResponse<T> = { data: T };
 type RequestConfig = { params?: object };
+
+function getBaseURL(): string {
+  // Direct mode: browser/server both hit the API origin.
+  if (directApiOrigin) return directApiOrigin;
+
+  // Browser: same-origin Next proxy, so cookies stay first-party.
+  if (typeof window !== "undefined") return window.location.origin;
+
+  // Server-side (SSR / route handlers): must be configured via env.
+  const origin = process.env.TRADE_API_ORIGIN;
+  if (!origin) {
+    throw new Error("TRADE_API_ORIGIN is not set.");
+  }
+  return origin.replace(/\/$/, "");
+}
+
+// Share a single in-flight refresh so parallel 401s don't rotate the token repeatedly.
+let refreshing: Promise<unknown> | null = null;
+function refreshSession() {
+  refreshing ??= request("POST", "/api/v1/auth/refresh", undefined, {}, true)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -11,20 +38,13 @@ async function request<T>(
   config: RequestConfig = {},
   retried = false,
 ): Promise<ApiResponse<T>> {
-  // Browser calls go through the same-origin Next proxy so session cookies are
-  // first-party on localhost and on the deployed frontend domain.
-  const baseURL =
-    directApiOrigin ||
-    (typeof window !== "undefined"
-      ? window.location.origin
-      : process.env.TRADE_API_ORIGIN ||
-      (process.env.NODE_ENV === "development"
-        ? "http://localhost:3001"
-        : "https://hantecctrading-backend.onrender.com"));
-  const url = new URL(path, `${baseURL}/`);
-  for (const [key, value] of Object.entries(config.params ?? {}))
-    if (value !== undefined && value !== "")
+  const url = new URL(path, `${getBaseURL()}/`);
+  for (const [key, value] of Object.entries(config.params ?? {})) {
+    if (value !== undefined && value !== "") {
       url.searchParams.set(key, String(value));
+    }
+  }
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -38,11 +58,13 @@ async function request<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") console.error(error);
     throw new Error(
       "Unable to reach the API. Check your connection and try again.",
     );
   }
+
   if (
     response.status === 401 &&
     !retried &&
@@ -50,12 +72,13 @@ async function request<T>(
     !path.endsWith("/auth/logout")
   ) {
     try {
-      await request("POST", "/api/v1/auth/refresh", undefined, {}, true);
+      await refreshSession();
       return request<T>(method, path, body, config, true);
     } catch {
-      // Leave the original response intact so the caller receives its auth error.
+      // Fall through so the caller receives the original auth error.
     }
   }
+
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const rawMessage =
@@ -71,6 +94,7 @@ async function request<T>(
   }
   return { data: payload as T };
 }
+
 const api = {
   get: <T = unknown>(path: string, config?: RequestConfig) =>
     request<T>("GET", path, undefined, config),
@@ -80,5 +104,6 @@ const api = {
     request<T>("PATCH", path, body),
   delete: <T = unknown>(path: string) => request<T>("DELETE", path),
 };
+
 export { api };
 export default api;
