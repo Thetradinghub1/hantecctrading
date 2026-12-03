@@ -26,3 +26,14 @@ export interface SetAdminUserBalanceInput {
 export interface ChangeUserStatusInput {
   status: "active" | "suspended";
 }
+export interface BulkMessageInput {
+  all?: boolean;
+  userIds?: string[];
+  subject: string;
+  message: string;
+  from?: string;
+}
+export interface BulkMessageResult {
+  queued: number;
+  skipped: number;
+}

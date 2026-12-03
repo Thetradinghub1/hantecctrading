@@ -11,6 +11,8 @@ import {
   ArrowLeftRight,
   Wallet,
   ArrowDownToLine,
+  Mail,
+  Settings,
   Award,
   TrendingUp,
   CandlestickChart,
@@ -34,6 +36,7 @@ const navGroups = [
     title: "PLATFORM",
     items: [
       { label: "Users", href: "/admin/users", icon: Users },
+      { label: "Send message", href: "/admin/send-message", icon: Mail },
       { label: "Experts", href: "/admin/experts", icon: Award },
       { label: "Investments", href: "/admin/investments", icon: TrendingUp },
       {
@@ -65,6 +68,7 @@ const navGroups = [
         icon: Wallet,
       },
       { label: "Market prices", href: "/admin/market", icon: CandlestickChart },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
     ],
   },
 ];

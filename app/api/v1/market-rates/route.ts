@@ -13,7 +13,7 @@ const COINS = [
 const API_ORIGIN = (
   process.env.TRADE_API_ORIGIN ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://trade-lab-topaz.vercel.app"
+  "https://hantecctrading-backend.onrender.com"
 ).replace(/\/$/, "");
 
 type Ticker = {

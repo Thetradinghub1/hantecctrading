@@ -9,6 +9,8 @@ import api from "@/shared/api/axios";
 import { authKeys, useMe } from "@/features/auth/hooks";
 import type {
   AdminUserBalance,
+  BulkMessageInput,
+  BulkMessageResult,
   ChangeUserStatusInput,
   SetAdminUserBalanceInput,
   UpdateProfileInput,
@@ -134,5 +136,17 @@ export function useDeleteAdminUser() {
         )
       ).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+export function useSendBulkMessage() {
+  return useMutation({
+    mutationFn: async (input: BulkMessageInput) =>
+      (
+        await api.post<BulkMessageResult>(
+          "/api/v1/admin/users/message",
+          input,
+        )
+      ).data,
   });
 }
