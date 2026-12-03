@@ -1,4 +1,4 @@
-export type PlanCategory = "FOREX" | "XAUUSD" | "XAGUSD" | "ELITE 1" | "Commodities";
+export type PlanCategory = "FOREX" | "XAUUSD" | "BTCUSD" | "ELITE 1" | "Commodities";
 
 export interface InvestmentPlan {
   _id: string;

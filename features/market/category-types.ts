@@ -1,7 +1,7 @@
 export const MARKET_CATEGORIES = [
   "FOREX",
   "XAUUSD",
-  "XAGUSD",
+  "BTCUSD",
   "ELITE 1",
   "Commodities",
 ] as const;

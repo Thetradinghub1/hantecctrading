@@ -31,7 +31,7 @@ export interface AdminInvestmentPlanInput {
   minAmountUSD: number;
   maxAmountUSD: number;
   assets: string[];
-  ticker: "FOREX" | "XAUUSD" | "XAGUSD" | "ELITE 1" | "Commodities";
+  ticker: "FOREX" | "XAUUSD" | "BTCUSD" | "ELITE 1" | "Commodities";
   side: "BUY" | "SELL";
   isActive: boolean;
 }

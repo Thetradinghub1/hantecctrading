@@ -21,7 +21,7 @@ import type { InvestmentPlan } from "@/features/investment-plans/types";
 import { cleanDisplayName } from "@/shared/utils/display";
 import ConfirmDeleteDialog from "@/shared/ui/ConfirmDeleteDialog";
 
-const MARKET_CATEGORIES = ["FOREX", "XAUUSD", "XAGUSD", "ELITE 1", "Commodities"] as const;
+const MARKET_CATEGORIES = ["FOREX", "XAUUSD", "BTCUSD", "ELITE 1", "Commodities"] as const;
 
 type PlanForm = {
   name: string;
@@ -238,10 +238,10 @@ export default function InvestmentPlansScreen() {
     update.mutate({
       id: plan._id,
       name: plan.name,
-        durationDays: plan.durationDays,
+      durationDays: plan.durationDays,
       minAmountUSD: plan.minAmountUSD,
       maxAmountUSD: plan.maxAmountUSD,
-        assets: plan.assets,
+      assets: plan.assets,
       ticker: plan.ticker,
       side: plan.side,
       roiPercent: plan.roiPercent,
@@ -366,18 +366,16 @@ export default function InvestmentPlansScreen() {
         {allPlans.map((plan) => (
           <article
             key={plan._id}
-            className={`group overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${
-              plan.isActive
+            className={`group overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${plan.isActive
                 ? "border-slate-200 hover:border-blue-200"
                 : "border-slate-300"
-            }`}
+              }`}
           >
             <div
-              className={`px-4 py-4 text-white ${
-                plan.isActive
+              className={`px-4 py-4 text-white ${plan.isActive
                   ? "bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900"
                   : "bg-slate-700"
-              }`}
+                }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -389,11 +387,10 @@ export default function InvestmentPlansScreen() {
                   </h2>
                 </div>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                    plan.isActive
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${plan.isActive
                       ? "bg-emerald-400/15 text-emerald-100 ring-1 ring-emerald-300/30"
                       : "bg-white/10 text-slate-200 ring-1 ring-white/20"
-                  }`}
+                    }`}
                 >
                   {plan.isActive ? "Active" : "Inactive"}
                 </span>
@@ -403,11 +400,10 @@ export default function InvestmentPlansScreen() {
                   {plan.ticker}
                 </span>
                 <span
-                  className={`rounded-md px-2 py-1 text-[9px] font-bold uppercase ${
-                    plan.side === "BUY"
+                  className={`rounded-md px-2 py-1 text-[9px] font-bold uppercase ${plan.side === "BUY"
                       ? "bg-emerald-400/15 text-emerald-100"
                       : "bg-rose-400/15 text-rose-100"
-                  }`}
+                    }`}
                 >
                   {plan.side}
                 </span>
@@ -473,9 +469,8 @@ export default function InvestmentPlansScreen() {
 
               <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[10px] font-medium ${
-                    plan.isActive ? "text-emerald-700" : "text-slate-500"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-medium ${plan.isActive ? "text-emerald-700" : "text-slate-500"
+                    }`}
                 >
                   <BadgeCheck className="h-4 w-4" />
                   {plan.isActive ? "Available to users" : "Hidden from users"}
