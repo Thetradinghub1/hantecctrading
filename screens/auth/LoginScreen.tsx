@@ -61,11 +61,11 @@ export default function LoginScreen() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-[300px] -left-[120px] h-[380px] w-[580px] rotate-[12deg] rounded-[50%] border border-blue-600/30 bg-gradient-to-t from-blue-600/20 via-blue-600/[0.04] to-transparent blur-[1px]"
+        className="pointer-events-none absolute -bottom-[300px] -left-[120px] h-[380px] w-[580px] rotate-[12deg] rounded-[50%] border border-blue-600/30 bg-gradient-to-t from-blue-600/20 via-blue-600/[0.04] to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[-200px] left-[-70px] h-[300px] w-[480px] rounded-full bg-blue-700/[0.08] blur-[80px]"
+        className="pointer-events-none absolute bottom-[-200px] left-[-70px] h-[300px] w-[480px] rounded-full bg-blue-700/[0.08] hidden"
       />
 
       {/* Header */}
@@ -148,7 +148,7 @@ export default function LoginScreen() {
 
         {/* Login form */}
         <section className="w-full py-2 lg:self-center lg:py-0">
-          <div className="mx-auto max-w-[460px] rounded-2xl border border-blue-400/20 bg-white/[0.045] p-5 shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-7 lg:p-6">
+          <div className="mx-auto max-w-[460px] rounded-2xl border border-blue-400/20 bg-white/[0.045] p-5 shadow-[0_18px_70px_rgba(0,0,0,0.45)] sm:p-7 lg:p-6">
             <div className="mb-5">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 Log in to your account

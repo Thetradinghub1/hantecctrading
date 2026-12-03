@@ -145,8 +145,8 @@ export function AdminDashboardScreen() {
       className="mx-auto w-full max-w-7xl space-y-5 pb-8"
     >
       <header className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white shadow-lg sm:p-8">
-        <div aria-hidden="true" className="absolute -right-10 -top-24 -z-10 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl" />
-        <div aria-hidden="true" className="absolute -bottom-32 right-1/3 -z-10 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
+        <div aria-hidden="true" className="absolute -right-10 -top-24 -z-10 h-72 w-72 rounded-full bg-blue-400/20 hidden" />
+        <div aria-hidden="true" className="absolute -bottom-32 right-1/3 -z-10 h-64 w-64 rounded-full bg-violet-500/20 hidden" />
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-200">

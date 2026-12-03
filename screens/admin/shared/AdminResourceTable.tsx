@@ -396,7 +396,7 @@ export default function AdminResourceTable({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/45 p-4"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setViewing(null);
             }}

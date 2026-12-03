@@ -1,4 +1,4 @@
-﻿  "use client";
+  "use client";
 
   import React, { useState } from "react";
   import Link from "next/link";
@@ -252,11 +252,11 @@
         `}</style>
 
         {/* Subtle Ambient Warm Glows */}
-        <div className="fixed top-0 left-1/4 w-[420px] h-[420px] bg-blue-600/10 blur-[110px] rounded-full pointer-events-none" />
-        <div className="fixed bottom-0 right-1/4 w-[520px] h-[520px] bg-blue-700/5 blur-[130px] rounded-full pointer-events-none" />
+        <div className="fixed top-0 left-1/4 w-[420px] h-[420px] bg-blue-600/10 hidden rounded-full pointer-events-none" />
+        <div className="fixed bottom-0 right-1/4 w-[520px] h-[520px] bg-blue-700/5 hidden rounded-full pointer-events-none" />
 
         {/* Top Navigation */}
-        <header className="fixed top-0 inset-x-0 z-50 bg-slate-100 backdrop-blur-xl backdrop-saturate-150 border-b border-white/15 shadow-[0_2px_8px_rgba(15,23,42,0.08)]">
+        <header className="fixed top-0 inset-x-0 z-50 bg-slate-100 border-b border-white/15 shadow-[0_2px_8px_rgba(15,23,42,0.08)]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5 group" aria-label="Hantecmarket home">
               <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-[0_0_15px_rgba(249,115,22,0.25)] group-hover:bg-blue-500 transition-colors">
@@ -351,7 +351,7 @@
           </div>
 
           {mobileOpen && (
-            <div className="md:hidden bg-[#FFFFFF]/60 backdrop-blur-xl border-t border-slate-200 px-5 py-4 space-y-2">
+            <div className="md:hidden bg-[#FFFFFF]/60 border-t border-slate-200 px-5 py-4 space-y-2">
               {[
                 { href: "#overview", label: "Overview" },
                 { href: "#quick-start", label: "How It Works" },
@@ -427,13 +427,13 @@
             />
             <div
               aria-hidden="true"
-              className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[320px] bg-blue-600/15 blur-[120px] rounded-full pointer-events-none"
+              className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[320px] bg-blue-600/15 hidden rounded-full pointer-events-none"
             />
 
             <div
               className="relative z-10 max-w-4xl mx-auto text-center"
             >
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-600/15 backdrop-blur-md border border-blue-600/30 text-blue-500 text-xs font-semibold tracking-wider uppercase mb-6">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-600/15 border border-blue-600/30 text-blue-500 text-xs font-semibold tracking-wider uppercase mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                 Regulated • Transparent • Institutional
               </div>
@@ -460,14 +460,14 @@
                 </Link>
                 <a
                   href="#quick-start"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] backdrop-blur-md text-slate-900 border border-white/15 text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] text-slate-900 border border-white/15 text-sm font-semibold transition-colors"
                 >
                   See How It Works
                 </a>
               </div>
 
               {/* Glassmorphism Market & Key Metrics Bar */}
-              <div className="rounded-2xl bg-slate-100 backdrop-blur-xl border border-white/15 p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] grid grid-cols-2 sm:grid-cols-4 gap-4 text-left tabular-nums">
+              <div className="rounded-2xl bg-slate-100 border border-white/15 p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] grid grid-cols-2 sm:grid-cols-4 gap-4 text-left tabular-nums">
                 <div className="px-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                     BTC / USD Live
@@ -520,7 +520,7 @@
           </section>
 
           {/* Auto-Scrolling Market Reference Strip */}
-          <div className="border-y border-slate-200 bg-[#FFFFFF]/90 backdrop-blur-md text-slate-900 overflow-hidden hantecmarket-marquee-wrapper">
+          <div className="border-y border-slate-200 bg-[#FFFFFF]/90 text-slate-900 overflow-hidden hantecmarket-marquee-wrapper">
             <div className="py-5 sm:py-6 hantecmarket-marquee-track text-sm sm:text-base tabular-nums">
               {Array.from({ length: TICKER_COPIES }, (_, dup) => (
                 <div
@@ -585,7 +585,7 @@
                   return (
                     <div
                       key={step.title}
-                      className="rounded-2xl bg-slate-50 backdrop-blur-xl border border-slate-200 p-6 sm:p-7 flex flex-col justify-between min-h-[220px] hover:border-blue-600/40 transition-colors"
+                      className="rounded-2xl bg-slate-50 border border-slate-200 p-6 sm:p-7 flex flex-col justify-between min-h-[220px] hover:border-blue-600/40 transition-colors"
                     >
                       <div>
                         <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">
@@ -647,7 +647,7 @@
               ].map((metric) => (
                 <div
                   key={metric.label}
-                  className="rounded-xl bg-slate-50 backdrop-blur-md border border-slate-200 p-5"
+                  className="rounded-xl bg-slate-50 border border-slate-200 p-5"
                 >
                   <div className="text-xs font-medium text-slate-600">
                     {metric.label}
@@ -686,7 +686,7 @@
                 </p>
 
                 <div className="space-y-4">
-                  <div className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 backdrop-blur-md border border-slate-200">
+                  <div className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="w-9 h-9 rounded-lg bg-blue-600/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
                       <Shield className="w-4 h-4" />
                     </div>
@@ -701,7 +701,7 @@
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 backdrop-blur-md border border-slate-200">
+                  <div className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="w-9 h-9 rounded-lg bg-blue-600/15 text-blue-500 flex items-center justify-center shrink-0 mt-0.5">
                       <Clock className="w-4 h-4" />
                     </div>
@@ -720,7 +720,7 @@
 
               {/* Glassmorphism Portfolio Ledger Card */}
               <div className="lg:col-span-6">
-                <div className="rounded-2xl bg-slate-100 backdrop-blur-xl border border-white/15 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.4)]">
+                <div className="rounded-2xl bg-slate-100 border border-white/15 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.4)]">
                   <div className="flex items-center justify-between pb-4 border-b border-slate-200">
                     <div>
                       <span className="text-xs font-medium text-slate-600">
@@ -977,7 +977,7 @@
                     </span>
                   </h2>
                 </div>
-                <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 bg-slate-100 backdrop-blur-md border border-slate-200 px-3.5 py-2 rounded-lg">
+                <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 bg-slate-100 border border-slate-200 px-3.5 py-2 rounded-lg">
                   <Sparkles className="w-4 h-4 text-blue-500" />
                   <span>4.9/5 from 2,000+ reviews</span>
                 </div>
@@ -987,7 +987,7 @@
                 {TESTIMONIALS.map((item) => (
                   <article
                     key={item.name}
-                    className="rounded-2xl bg-slate-50 backdrop-blur-md border border-slate-200 p-6 flex flex-col justify-between"
+                    className="rounded-2xl bg-slate-50 border border-slate-200 p-6 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-center justify-between mb-4">
@@ -1041,7 +1041,7 @@
                   return (
                     <div
                       key={item.q}
-                      className="rounded-xl bg-slate-50 backdrop-blur-md border border-slate-200 overflow-hidden"
+                      className="rounded-xl bg-slate-50 border border-slate-200 overflow-hidden"
                     >
                       <button
                         type="button"
@@ -1083,7 +1083,7 @@
             id="contact"
             className="relative py-16 sm:py-20 px-5 sm:px-8 bg-[#FFFFFF] border-t border-slate-200 overflow-hidden"
           >
-            <div className="absolute top-1/2 left-0 -translate-y-1/2 w-80 h-80 bg-blue-600/[0.06] blur-[120px] rounded-full pointer-events-none" />
+            <div className="absolute top-1/2 left-0 -translate-y-1/2 w-80 h-80 bg-blue-600/[0.06] hidden rounded-full pointer-events-none" />
 
             <div className="relative max-w-7xl mx-auto grid lg:grid-cols-2 gap-9 lg:gap-14 items-center">
               {/* Contact introduction */}
@@ -1140,7 +1140,7 @@
               {/* Contact form */}
               <form
                 onSubmit={handleContactSubmit}
-                className="rounded-2xl bg-slate-50 backdrop-blur-xl border border-slate-200 p-5 sm:p-6 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.2)]"
+                className="rounded-2xl bg-slate-50 border border-slate-200 p-5 sm:p-6 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.2)]"
               >
                 <div className="mb-2">
                   <h3 className="text-xl font-semibold text-slate-900">

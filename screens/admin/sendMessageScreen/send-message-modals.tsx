@@ -69,7 +69,6 @@ function ModalShell({
           display: flex; align-items: center; justify-content: center;
           padding: 16px;
           background: rgba(15, 23, 42, 0.45);
-          backdrop-filter: blur(4px);
           animation: sm-fade .18s ease-out both;
         }
         .sm-card {

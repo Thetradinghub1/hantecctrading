@@ -637,7 +637,7 @@ export default function DashboardScreen() {
 
           <nav
             aria-label="Account actions"
-            className="grid w-full grid-cols-1 gap-1.5 rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-md sm:w-auto sm:grid-cols-3"
+            className="grid w-full grid-cols-1 gap-1.5 rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.25)] sm:w-auto sm:grid-cols-3"
           >
             {actions.map(({ href, label, icon: Icon }) => (
               <Link

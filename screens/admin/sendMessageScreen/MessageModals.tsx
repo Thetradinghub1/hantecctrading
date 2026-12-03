@@ -40,7 +40,7 @@ function ModalShell({
 
   return createPortal(
     <div
-      className="sm-backdrop fixed inset-0 z-[60] grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm"
+      className="sm-backdrop fixed inset-0 z-[60] grid place-items-center bg-slate-950/50 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !locked) onClose();
       }}
