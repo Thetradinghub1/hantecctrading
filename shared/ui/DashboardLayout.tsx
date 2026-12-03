@@ -9,7 +9,6 @@ import WithdrawalEventsListener from "./WithdrawalEventsListener";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  // Remember which page the sidebar was opened on; it counts as open only there.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const sidebarOpen = openedAt === pathname;
   const closeSidebar = () => setOpenedAt(null);
@@ -32,7 +31,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex h-dvh min-w-0 overflow-hidden bg-[#F8FAFC] text-slate-700 antialiased">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-700 antialiased">
       <DepositEventsListener audience="user" />
       <WithdrawalEventsListener />
       {sidebarOpen && (
@@ -45,11 +44,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       )}
       <Sidebar open={sidebarOpen} onClose={closeSidebar} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-col lg:pl-64">
         <TopNav
-          onMenuClick={() => setOpenedAt((cur) => (cur === pathname ? null : pathname))}
+          onMenuClick={() =>
+            setOpenedAt((cur) => (cur === pathname ? null : pathname))
+          }
         />
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-5">
+        <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-5">
           {isDashboard ? children : <div key={pathname}>{children}</div>}
         </main>
       </div>
