@@ -10,34 +10,34 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://trade-lab-topaz.vercel.app"),
-  title: "HanteccTrading | Structured Investment & Portfolio Platform",
+  title: "Hantecmarket | Structured Investment & Portfolio Platform",
   description:
-    "HanteccTrading delivers clear investment plan terms, defined maturity timelines, transparent transfer records, and real-time portfolio tracking.",
+    "Hantecmarket delivers clear investment plan terms, defined maturity timelines, transparent transfer records, and real-time portfolio tracking.",
   keywords: [
-    "HanteccTrading",
+    "Hantecmarket",
     "investment plans",
     "portfolio management",
     "crypto and equities",
     "structured ROI",
     "trading platform",
   ],
-  authors: [{ name: "HanteccTrading" }],
+  authors: [{ name: "Hantecmarket" }],
   openGraph: {
-    title: "HanteccTrading | Build a Portfolio You Can Actually Understand",
+    title: "Hantecmarket | Build a Portfolio You Can Actually Understand",
     description:
       "Simple plan terms, clear timelines, and a transparent transaction flow designed to remove friction.",
-    siteName: "HanteccTrading",
+    siteName: "Hantecmarket",
     type: "website",
     images: [
       {
         url: "/og-hantec.svg",
-        alt: "HanteccTrading Market & Portfolio Overview",
+        alt: "Hantecmarket Portfolio Overview",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "HanteccTrading | Build a Portfolio You Can Actually Understand",
+    title: "Hantecmarket | Build a Portfolio You Can Actually Understand",
     description:
       "Simple plan terms, clear timelines, and a transparent transaction flow designed to remove friction.",
     images: ["/og-hantec.svg"],

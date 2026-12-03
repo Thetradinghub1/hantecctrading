@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,8 +11,12 @@ import {
 import type { RecoveryChallenge } from "@/features/auth/types";
 import { destinationForUser } from "@/features/auth/utils";
 import {
+  Check,
+  Copy,
+  Download,
   Eye,
   EyeOff,
+  KeyRound,
   Layers,
   LoaderCircle,
   Lock,
@@ -22,6 +26,63 @@ import {
   Zap,
   UserRound,
 } from "lucide-react";
+
+const ordinal = (n: number) => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+};
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  }
+}
+
+function downloadPhrase(words: string[], email: string) {
+  const lines = [
+    "Hantecmarket recovery phrase",
+    email ? `Account: ${email}` : "",
+    "",
+    "Keep this file private. Anyone with these words can recover your account.",
+    "",
+    ...words.map((word, i) => `${i + 1}. ${word}`),
+    "",
+    `Phrase: ${words.join(" ")}`,
+    "",
+  ].filter((line, i, all) => line !== "" || all[i - 1] !== "");
+  const blob = new Blob([lines.join("\r\n")], {
+    type: "text/plain;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "hantecmarket-recovery-phrase.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -33,7 +94,6 @@ export default function SignupScreen() {
   const [savedChallenge, setSavedChallenge] =
     useState<RecoveryChallenge | null>(null);
   const [isRestoringSignup, setIsRestoringSignup] = useState(true);
-  const submittedChallenge = useRef<string | null>(null);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -43,6 +103,10 @@ export default function SignupScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [flowError, setFlowError] = useState("");
+  const [step, setStep] = useState<"phrase" | "verify">("phrase");
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
 
   const passwordsMatch =
     form.confirmPassword.length > 0 && form.password === form.confirmPassword;
@@ -101,19 +165,26 @@ export default function SignupScreen() {
   const challenge = register.data?.challenge ?? savedChallenge;
   const accountUser = confirm.data?.user ?? currentUser;
 
-  useEffect(() => {
-    if (!challenge || submittedChallenge.current === challenge.challengeToken) {
-      return;
+  const handleCopy = async () => {
+    if (!challenge) return;
+    if (await copyText(challenge.recoveryPhrase.join(" "))) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     }
-    submittedChallenge.current = challenge.challengeToken;
+  };
+
+  const handleVerify = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!challenge) return;
+    setFlowError("");
     confirm.mutate({
       challengeToken: challenge.challengeToken,
       answers: challenge.positions.map((position) => ({
         position,
-        word: challenge.recoveryPhrase[position - 1] ?? "",
+        word: (answers[position] ?? "").trim().toLowerCase(),
       })),
     });
-  }, [challenge, confirm]);
+  };
 
   useEffect(() => {
     if (!challenge || !confirm.isSuccess) return;
@@ -173,7 +244,7 @@ export default function SignupScreen() {
               <Layers className="h-5 w-5" />
             </span>
             <span className="text-lg font-bold tracking-tight text-slate-900">
-              Hantecc<span className="text-blue-500">Trading</span>
+              Hantec<span className="text-blue-500">market</span>
             </span>
           </Link>
         </div>
@@ -194,7 +265,7 @@ export default function SignupScreen() {
             <span className="font-light italic text-blue-600">journey.</span>
           </h1>
           <p className="mt-5 max-w-md text-sm leading-6 text-slate-700 sm:text-base sm:leading-7">
-            Join HanteccTrading today and unlock institutional-grade investment
+            Join Hantecmarket today and unlock institutional-grade investment
             opportunities.
           </p>
           <div className="mt-8 grid max-w-[520px] grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3 sm:gap-4 sm:border-0 sm:pt-0">
@@ -238,10 +309,18 @@ export default function SignupScreen() {
           <div className="mx-auto max-w-[460px] rounded-2xl border border-blue-400/20 bg-white/[0.045] p-5 shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-7 lg:p-6">
             <div className="mb-5">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Create your account
+                {!challenge
+                  ? "Create your account"
+                  : step === "phrase"
+                    ? "Save your recovery phrase"
+                    : "Confirm your phrase"}
               </h2>
               <p className="mt-2 text-xs text-slate-600 sm:text-sm">
-                Fill in the details below to get started.
+                {!challenge
+                  ? "Fill in the details below to get started."
+                  : step === "phrase"
+                    ? "You need these words to recover your account. Copy or download them and keep them private."
+                    : "Answer the questions below using the phrase you just saved."}
               </p>
             </div>
             {isRestoringSignup ? (
@@ -255,12 +334,7 @@ export default function SignupScreen() {
                     {flowError}
                   </p>
                 )}
-                {confirm.error && (
-                  <p role="alert" className="text-sm text-rose-700">
-                    {confirm.error.message}
-                  </p>
-                )}
-                {!flowError && !confirm.error && (
+                {confirm.isSuccess ? (
                   <p
                     role="status"
                     className="flex min-h-20 items-center justify-center gap-3 rounded-lg bg-blue-50 p-4 text-sm font-medium text-blue-800"
@@ -272,8 +346,146 @@ export default function SignupScreen() {
                     />
                     {accountReady
                       ? "Your account is ready. Opening your account…"
-                      : "Finishing account setup…"}
+                      : "Signing you in…"}
                   </p>
+                ) : step === "phrase" ? (
+                  <>
+                    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {challenge.recoveryPhrase.map((word, i) => (
+                        <li
+                          key={`${i}-${word}`}
+                          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900"
+                        >
+                          <span className="w-5 shrink-0 text-right text-[11px] text-slate-500">
+                            {i + 1}
+                          </span>
+                          <span className="truncate font-medium">{word}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopy}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
+                      >
+                        {copied ? (
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadPhrase(
+                            challenge.recoveryPhrase,
+                            form.email || currentUser?.email || "",
+                          )
+                        }
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download
+                      </button>
+                    </div>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={saved}
+                        onChange={(event) => setSaved(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                      />
+                      I have saved my recovery phrase somewhere safe.
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!saved}
+                      onClick={() => {
+                        setFlowError("");
+                        setStep("verify");
+                      }}
+                      className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 text-sm font-bold text-white transition hover:from-blue-500 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
+                    >
+                      Continue
+                    </button>
+                  </>
+                ) : (
+                  <form onSubmit={handleVerify} className="space-y-3.5">
+                    {confirm.error && (
+                      <p
+                        role="alert"
+                        className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+                      >
+                        {confirm.error.message}
+                      </p>
+                    )}
+                    {challenge.positions.map((position, index) => (
+                      <div key={position}>
+                        <label
+                          htmlFor={`word-${position}`}
+                          className="mb-1.5 block text-sm font-medium text-slate-800"
+                        >
+                          What&apos;s the {ordinal(position)} word in your
+                          passphrase?
+                        </label>
+                        <div className="relative">
+                          <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
+                          <input
+                            id={`word-${position}`}
+                            type="text"
+                            required
+                            autoFocus={index === 0}
+                            autoComplete="off"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            maxLength={40}
+                            value={answers[position] ?? ""}
+                            onChange={(event) =>
+                              setAnswers({
+                                ...answers,
+                                [position]: event.target.value,
+                              })
+                            }
+                            placeholder={`Word #${position}`}
+                            className="h-11 w-full rounded-xl border border-white/15 bg-[#FFFFFF]/90 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-600 hover:border-white/25 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <button
+                      type="submit"
+                      disabled={confirm.isPending}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-5 text-sm font-bold text-white transition hover:from-blue-500 hover:to-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-60"
+                    >
+                      {confirm.isPending ? "Verifying…" : "Verify and sign in"}
+                      {confirm.isPending && (
+                        <LoaderCircle
+                          className="h-4 w-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep("phrase")}
+                      className="w-full text-center text-xs font-semibold text-slate-600 transition hover:text-slate-900"
+                    >
+                      Back to my phrase
+                    </button>
+                    <p className="text-center text-[11px] text-slate-500">
+                      Session expired?{" "}
+                      <Link
+                        href="/login"
+                        className="font-semibold text-blue-600"
+                      >
+                        Log in
+                      </Link>{" "}
+                      to continue.
+                    </p>
+                  </form>
                 )}
               </div>
             ) : (
@@ -473,7 +685,7 @@ export default function SignupScreen() {
       <footer className="relative z-10 shrink-0 border-t border-slate-200">
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-2 px-4 py-4 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-12">
           <span>
-            © {new Date().getFullYear()} HanteccTrading. All rights reserved.
+            © {new Date().getFullYear()} Hantecmarket. All rights reserved.
           </span>
           <span>
             Target returns depend on plan terms and market conditions.

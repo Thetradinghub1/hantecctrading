@@ -90,7 +90,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
             <Layers className="size-4" />
           </span>
           <span className="text-lg font-bold tracking-tight text-slate-900">
-            Hantecc<span className="font-semibold text-blue-500">Trading</span>
+            Hantec<span className="font-semibold text-blue-500">market</span>
           </span>
         </Link>
         <button

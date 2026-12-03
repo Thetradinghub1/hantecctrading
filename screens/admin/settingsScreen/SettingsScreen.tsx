@@ -126,7 +126,7 @@ function SettingsForm({ initial }: { initial: AdminSettings }) {
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="block text-xs font-medium text-slate-600">
             Sender name
-            <input value={form.senderName} maxLength={80} onChange={set("senderName")} placeholder="Hantecctrade" className={inputClass} />
+            <input value={form.senderName} maxLength={80} onChange={set("senderName")} placeholder="Hantecmarket" className={inputClass} />
           </label>
           <label className="block text-xs font-medium text-slate-600">
             Sender email (From)

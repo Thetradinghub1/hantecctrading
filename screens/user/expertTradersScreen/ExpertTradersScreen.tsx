@@ -193,7 +193,7 @@ export default function ExpertTradersScreen({
       )}
 
       <p className="text-xs text-slate-500">
-        Trader profiles and performance details are provided by Hantecc.
+        Trader profiles and performance details are provided by Hantecmarket.
       </p>
     </main>
   );

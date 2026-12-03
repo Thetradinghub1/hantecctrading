@@ -1,6 +1,6 @@
-# LuminaTrade
+# Hantecmarket
 
-LuminaTrade is a Next.js client for the Trade Lab simulation API. Account, wallet, investment, deposit, withdrawal, and admin data come from the backend.
+Hantecmarket is a Next.js client for the Trade Lab simulation API. Account, wallet, investment, deposit, withdrawal, and admin data come from the backend.
 
 ## Run locally
 

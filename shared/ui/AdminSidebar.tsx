@@ -92,7 +92,7 @@ export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
             <Layers className="h-4 w-4" />
           </span>
           <span className="text-base font-bold tracking-tight text-slate-900">
-            Hantecc<span className="font-semibold text-blue-500">Trading</span>
+            Hantec<span className="font-semibold text-blue-500">market</span>
           </span>
         </Link>
 
