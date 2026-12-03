@@ -14,8 +14,7 @@ import {
 } from "lucide-react";
 
 import TransactionRow from "./TransactionRow";
-import type { Transaction, TransactionType } from "./transactionTypes";
-import { useTransactions } from "@/features/transactions/hooks";
+import type { Transaction, TransactionStatus } from "./transactionTypes";
 import { useDeposits } from "@/features/deposits/hooks";
 import { useWithdrawals } from "@/features/withdrawals/hooks";
 import LoadingIndicator from "@/shared/ui/LoadingIndicator";
@@ -70,64 +69,21 @@ function matchesDate(dateValue: string, filter: DateFilter) {
   return date >= start && date <= now;
 }
 
-// Users only see deposits and withdrawals. Everything else in the ledger (investments, copy
-// trades, admin adjustments, withdrawal reserve/release entries) is internal and stays hidden.
-const isUserVisibleKind = (kind: unknown) => {
-  const k = String(kind ?? "").toLowerCase().replace(/[\s_-]/g, "");
-  return k === "deposit" || k === "withdrawal" || k === "demodeposit" || k === "demowithdrawal";
-};
-
 export default function TransactionsScreen() {
   const [page, setPage] = useState(1);
-  const transactionsQuery = useTransactions(page);
-  console.log(transactionsQuery.data)
-  const pendingDepositsQuery = useDeposits({ status: "pending", page });
-  const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
+  // Built from the real deposit and withdrawal requests (not the internal wallet ledger), so each
+  // request appears once with its true status: pending, approved or rejected.
+  const depositsQuery = useDeposits({ page });
+  const withdrawalsQuery = useWithdrawals({ page });
+  const toStatus = (status: string): TransactionStatus =>
+    status === "approved"
+      ? "Approved"
+      : status === "rejected"
+        ? "Rejected"
+        : "Pending";
   const transactions: Transaction[] = [
-    ...(transactionsQuery.data?.data ?? [])
-      // Only deposits and withdrawals are shown to the user.
-      .filter((item) => {
-        return isUserVisibleKind(item.kind);
-      })
-      .map((item) => {
-      const normalizedKind = item.kind.toLowerCase();
-      const type: TransactionType =
-        normalizedKind === "admincredit"
-          ? "AdminCredit"
-          : normalizedKind === "admindebit"
-            ? "AdminDebit"
-            : normalizedKind.includes("deposit")
-              ? "Deposit"
-              : normalizedKind.includes("withdraw")
-                ? "Withdrawal"
-                : normalizedKind.includes("copy")
-                  ? "Copy Trade"
-                  : "Investment";
-      return {
-        id: item._id,
-        type,
-        amountLabel:
-          formatUsdAmount(item.amountUSD) ?? "USD amount unavailable",
-        amountUsd: amountUsd(item.amountUSD),
-        asset: item.asset,
-        status:
-          item.status === "completed"
-            ? ("Successful" as const)
-            : item.status === "failed"
-              ? ("Failed" as const)
-              : ("Pending" as const),
-        createdAt: item.createdAt,
-      };
-    }),
-    ...(pendingDepositsQuery.data?.data ?? [])
-      // Some backends also create a ledger entry for the request. In that case
-      // show the ledger row only, rather than rendering the same deposit twice.
-      .filter(
-        (deposit) =>
-          !(transactionsQuery.data?.data ?? []).some(
-            (transaction) => transaction.reference === deposit._id,
-          ),
-      )
+    ...(depositsQuery.data?.data ?? [])
+      .filter((deposit) => deposit.status !== "draft")
       .map((deposit) => ({
         id: deposit._id,
         type: "Deposit" as const,
@@ -135,26 +91,19 @@ export default function TransactionsScreen() {
           formatUsdAmount(deposit.amountUSD) ?? "USD amount unavailable",
         amountUsd: amountUsd(deposit.amountUSD),
         asset: deposit.asset,
-        status: "Pending" as const,
+        status: toStatus(deposit.status),
         createdAt: deposit.createdAt,
       })),
-    ...(pendingWithdrawalsQuery.data?.data ?? [])
-      .filter(
-        (withdrawal) =>
-          !(transactionsQuery.data?.data ?? []).some(
-            (transaction) => transaction.reference === withdrawal._id,
-          ),
-      )
-      .map((withdrawal) => ({
-        id: withdrawal._id,
-        type: "Withdrawal" as const,
-        amountLabel:
-          formatUsdAmount(withdrawal.amountUSD) ?? "USD amount unavailable",
-        amountUsd: amountUsd(withdrawal.amountUSD),
-        asset: withdrawal.asset,
-        status: "Pending" as const,
-        createdAt: withdrawal.createdAt,
-      })),
+    ...(withdrawalsQuery.data?.data ?? []).map((withdrawal) => ({
+      id: withdrawal._id,
+      type: "Withdrawal" as const,
+      amountLabel:
+        formatUsdAmount(withdrawal.amountUSD) ?? "USD amount unavailable",
+      amountUsd: amountUsd(withdrawal.amountUSD),
+      asset: withdrawal.asset,
+      status: toStatus(withdrawal.status),
+      createdAt: withdrawal.createdAt,
+    })),
   ].sort(
     (left, right) =>
       new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
@@ -195,8 +144,8 @@ export default function TransactionsScreen() {
   const pendingCount = filteredTransactions.filter(
     (transaction) => transaction.status === "Pending",
   ).length;
-  const successfulCount = filteredTransactions.filter(
-    (transaction) => transaction.status === "Successful",
+  const approvedCount = filteredTransactions.filter(
+    (transaction) => transaction.status === "Approved",
   ).length;
 
   const hasFilters =
@@ -213,21 +162,18 @@ export default function TransactionsScreen() {
 
   return (
     <main className="w-full space-y-6">
-      {(transactionsQuery.isPending ||
-        pendingDepositsQuery.isPending ||
-        pendingWithdrawalsQuery.isPending) && (
+      {(depositsQuery.isPending ||
+        withdrawalsQuery.isPending) && (
         <LoadingIndicator label="Loading transactions…" />
       )}
-      {(transactionsQuery.error ||
-        pendingDepositsQuery.error ||
-        pendingWithdrawalsQuery.error) && (
+      {(depositsQuery.error ||
+        withdrawalsQuery.error) && (
         <p
           role="alert"
           className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
         >
-          {transactionsQuery.error?.message ??
-            pendingDepositsQuery.error?.message ??
-            pendingWithdrawalsQuery.error?.message}
+          {depositsQuery.error?.message ??
+            withdrawalsQuery.error?.message}
         </p>
       )}
       {/* HEADER */}
@@ -292,14 +238,14 @@ export default function TransactionsScreen() {
         <div className="rounded-xl border border-emerald-400/15 bg-[#FFFFFF] p-4">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">
-              Successful
+              Approved
             </p>
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/20 bg-emerald-400/10 text-emerald-400">
               <ArrowDownLeft size={16} />
             </span>
           </div>
           <p className="mt-4 text-2xl font-semibold text-emerald-400">
-            {successfulCount}
+            {approvedCount}
           </p>
           <p className="mt-1 text-[10px] text-slate-500">
             Completed transactions
@@ -398,9 +344,8 @@ export default function TransactionsScreen() {
             </span>{" "}
             of{" "}
             <span className="font-semibold text-slate-700">
-              {(transactionsQuery.data?.pagination.total ?? 0) +
-                (pendingDepositsQuery.data?.pagination.total ?? 0) +
-                (pendingWithdrawalsQuery.data?.pagination.total ?? 0)}
+              {(depositsQuery.data?.pagination.total ?? 0) +
+                (withdrawalsQuery.data?.pagination.total ?? 0)}
             </span>{" "}
             transactions
           </p>
@@ -485,16 +430,14 @@ export default function TransactionsScreen() {
             </button>
           </div>
         )}
-        {(transactionsQuery.data?.pagination ||
-          pendingDepositsQuery.data?.pagination ||
-          pendingWithdrawalsQuery.data?.pagination) && (
+        {(depositsQuery.data?.pagination ||
+          withdrawalsQuery.data?.pagination) && (
           <footer className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
             <p className="text-xs text-slate-500">
               Page {page} of{" "}
               {Math.max(
-                transactionsQuery.data?.pagination.totalPages ?? 1,
-                pendingDepositsQuery.data?.pagination.totalPages ?? 1,
-                pendingWithdrawalsQuery.data?.pagination.totalPages ?? 1,
+                depositsQuery.data?.pagination.totalPages ?? 1,
+                withdrawalsQuery.data?.pagination.totalPages ?? 1,
               )}
             </p>
             <div className="flex gap-2">
@@ -507,9 +450,8 @@ export default function TransactionsScreen() {
               </button>
               <button
                 disabled={
-                  !transactionsQuery.data?.pagination.hasNextPage &&
-                  !pendingDepositsQuery.data?.pagination.hasNextPage &&
-                  !pendingWithdrawalsQuery.data?.pagination.hasNextPage
+                  !depositsQuery.data?.pagination.hasNextPage &&
+                  !withdrawalsQuery.data?.pagination.hasNextPage
                 }
                 onClick={() => setPage((current) => current + 1)}
                 className="h-8 rounded-lg border border-slate-200 px-3 text-xs disabled:opacity-40"

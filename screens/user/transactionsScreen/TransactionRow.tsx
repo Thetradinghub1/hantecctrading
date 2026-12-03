@@ -26,8 +26,8 @@ const typeIcon = {
 
 const statusStyle = {
   Pending: "border-blue-500/20 bg-blue-500/10 text-blue-400",
-  Successful: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
-  Failed: "border-rose-400/20 bg-rose-400/10 text-rose-300",
+  Approved: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
+  Rejected: "border-rose-400/20 bg-rose-400/10 text-rose-300",
 };
 
 export default function TransactionRow({ transaction }: Props) {
@@ -99,7 +99,7 @@ export default function TransactionRow({ transaction }: Props) {
             className={`h-1.5 w-1.5 rounded-full ${
               transaction.status === "Pending"
                 ? "bg-blue-400"
-                : transaction.status === "Successful"
+                : transaction.status === "Approved"
                   ? "bg-emerald-300"
                   : "bg-rose-300"
             }`}

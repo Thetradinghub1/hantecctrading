@@ -1,7 +1,7 @@
 export type TransactionType =
   "Deposit" | "Withdrawal" | "AdminCredit" | "AdminDebit" | "Investment" | "Copy Trade";
 
-export type TransactionStatus = "Pending" | "Successful" | "Failed";
+export type TransactionStatus = "Pending" | "Approved" | "Rejected";
 
 export type Transaction = {
   id: string;
