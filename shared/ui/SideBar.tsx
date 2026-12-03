@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Layers,
   LayoutDashboard,
@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
+import { useLogout } from "@/features/auth/hooks";
 
 interface SidebarProps {
   open?: boolean;
@@ -59,7 +60,9 @@ const navigation = [
 
 export default function Sidebar({ open = false, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const logout = useLogout();
   const displayName = user?.fullName.trim() || user?.email || "Account";
   const nameParts = user?.fullName.trim().split(/\s+/).filter(Boolean) ?? [];
   const initials =
@@ -75,6 +78,16 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
     href === "/dashboard"
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`);
+
+  async function signOut() {
+    try {
+      await logout.mutateAsync();
+    } catch {
+      /* Local session state is cleared by the mutation. */
+    } finally {
+      router.replace("/login");
+    }
+  }
 
   return (
     <aside
@@ -152,9 +165,15 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
             </p>
           </div>
         </div>
-        <button className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-xs font-medium text-red-500 transition-colors hover:bg-red-50">
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={logout.isPending}
+          aria-label="Sign out"
+          className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-xs font-medium text-red-500 transition-colors hover:bg-red-50 disabled:opacity-50"
+        >
           <LogOut size={16} />
-          Sign Out
+          {logout.isPending ? "Signing out…" : "Sign Out"}
         </button>
       </div>
     </aside>
