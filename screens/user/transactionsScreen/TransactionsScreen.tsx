@@ -26,8 +26,6 @@ const typeOptions = [
   "All types",
   "Deposit",
   "Withdrawal",
-  "AdminCredit",
-  "AdminDebit",
   "Investment",
   "Copy Trade",
 ] as const;
@@ -81,7 +79,14 @@ export default function TransactionsScreen() {
   const pendingDepositsQuery = useDeposits({ status: "pending", page });
   const pendingWithdrawalsQuery = useWithdrawals({ status: "pending", page });
   const transactions: Transaction[] = [
-    ...(transactionsQuery.data?.data ?? []).map((item) => {
+    ...(transactionsQuery.data?.data ?? [])
+      // Admin credits/debits are internal adjustments and are not shown to the user.
+      .filter((item) => {
+        const kind = item.kind.toLowerCase();
+        // Matches "AdminCredit", "AdminDebit" and the raw "admin_balance_*" kinds.
+        return !kind.startsWith("admin");
+      })
+      .map((item) => {
       const normalizedKind = item.kind.toLowerCase();
       const type: TransactionType =
         normalizedKind === "admincredit"
